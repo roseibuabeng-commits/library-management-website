@@ -1,0 +1,11 @@
+node_modules/
+.DS_Store
+*.log
+.tmp/
+coverage/
+.firebase/
+functions/node_modules/
+serviceAccountKey.json
+*.serviceAccount.json
+.env
+.env.*

@@ -1,0 +1,84 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Student sign in · TSS Library</title>
+  <meta name="description" content="Sign in to the Tema Secondary School library student portal to reserve books and track your borrowing.">
+  <meta name="theme-color" content="#0d737f">
+  <link rel="icon" href="/assets/img/logo.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap">
+  <link rel="stylesheet" href="/assets/css/main.css">
+</head>
+<body>
+  <div class="auth-shell">
+    <aside class="auth-aside" style="background:linear-gradient(150deg,#0a3f46 0%,#0d737f 55%,#0b5c66 100%)">
+      <a class="aside-brand" href="/" style="color:inherit;text-decoration:none">
+        <img class="logo-mark" src="/assets/img/logo.svg" alt="" width="46" height="46">
+        <div>
+          <div class="name">TSS Library</div>
+          <div class="sub">Student portal</div>
+        </div>
+      </a>
+      <div class="aside-content">
+        <h1>Your library, wherever you are.</h1>
+        <p>Search the shelves, reserve the books you need for class, and keep track of everything you have borrowed.</p>
+        <ul class="feature-list">
+          <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Search by title, author, subject or ISBN</span></li>
+          <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>See the exact shelf location of every copy</span></li>
+          <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Reserve popular titles and join the waiting queue</span></li>
+          <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Read approved study material in the digital library</span></li>
+        </ul>
+      </div>
+      <div class="aside-foot">Library hours: Mon–Fri 8:00 am – 5:00 pm · Sat 9:00 am – 1:00 pm</div>
+    </aside>
+
+    <main class="auth-main">
+      <div class="auth-panel">
+        <a href="/" style="font-size:.8rem;display:inline-flex;align-items:center;gap:.35rem;margin-bottom:1.5rem;color:var(--ink-500)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+          Back to the library home
+        </a>
+        <div class="auth-head">
+          <div class="eyebrow">Student portal</div>
+          <h2>Welcome back</h2>
+          <p>Sign in with your student ID or your school email address.</p>
+        </div>
+
+        <form id="login-form" novalidate>
+          <div data-error-slot hidden></div>
+          <div class="field">
+            <label for="identifier">Student ID or email</label>
+            <input class="input" id="identifier" name="identifier" autocomplete="username" required placeholder="TSS2024001" spellcheck="false">
+            <span class="hint">For example TSS2024001, or the email you registered with.</span>
+          </div>
+          <div class="field">
+            <label for="password">Password</label>
+            <div style="position:relative">
+              <input class="input" id="password" name="password" type="password" autocomplete="current-password" required placeholder="Your password" style="padding-right:2.6rem">
+              <button type="button" class="btn-icon" data-toggle-password="password" aria-label="Show password" style="position:absolute;right:2px;top:50%;transform:translateY(-50%)">
+                <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+              </button>
+            </div>
+          </div>
+          <div class="row-between mb-2" style="margin-top:-.35rem">
+            <span class="small muted">Your student ID is on your school ID card.</span>
+            <a href="#forgot" id="forgot-link" style="font-size:.8rem">Need help?</a>
+          </div>
+          <button class="btn btn-primary btn-lg btn-block" type="submit">Sign in</button>
+        </form>
+
+        <div class="auth-divider">new to the library?</div>
+        <a class="btn btn-secondary btn-block" href="/student/register.html" id="register-link">Create a student account</a>
+
+        <div id="demo-note"></div>
+        <div class="auth-switch">Are you library staff? <a href="/staff/login.html">Use the staff portal</a></div>
+      </div>
+    </main>
+  </div>
+
+  <script type="module" src="/assets/js/portal/student-login.js"></script>
+</body>
+</html>

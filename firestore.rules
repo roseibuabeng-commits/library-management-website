@@ -1,0 +1,203 @@
+rules_version = '2';
+
+/**
+ * ============================================================================
+ *  TSS LIBRARY — FIRESTORE SECURITY RULES
+ * ============================================================================
+ *  The browser is never trusted. Every request is checked here against:
+ *    - the signed-in Firebase Auth user, and
+ *    - that user's `staff` or `students` document (role + active flag).
+ *
+ *  Roles
+ *    super_admin   everything, including settings and account administration
+ *    librarian     collection, circulation, students, digital, reports
+ *    library_staff circulation and reservations only (no settings/accounts)
+ *    student       own records, catalogue, published digital resources
+ *
+ *  Account creation, role changes and reservations for students run in Cloud
+ *  Functions with the Admin SDK (which bypasses these rules by design). Client
+ *  writes are limited to what the portals actually do.
+ *
+ *  Deploy: firebase deploy --only firestore:rules
+ * ============================================================================
+ */
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    /* ------------------------------------------------------------ helpers */
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function staffDoc() {
+      return /databases/$(database)/documents/staff/$(request.auth.uid);
+    }
+
+    function studentDoc() {
+      return /databases/$(database)/documents/students/$(request.auth.uid);
+    }
+
+    function isStaff() {
+      return signedIn() && exists(staffDoc()) && get(staffDoc()).data.active == true;
+    }
+
+    function staffRole() {
+      return isStaff() ? get(staffDoc()).data.role : '';
+    }
+
+    function isSuperAdmin() {
+      return isStaff() && staffRole() == 'super_admin';
+    }
+
+    function isLibrarian() {
+      return isStaff() && staffRole() == 'librarian';
+    }
+
+    /** Super Admin or Librarian: manages the collection and people. */
+    function isManager() {
+      return isSuperAdmin() || isLibrarian();
+    }
+
+    function isStudent() {
+      return signedIn() && exists(studentDoc()) && get(studentDoc()).data.active == true;
+    }
+
+    function isOwner(uidField) {
+      return signedIn() && resource.data[uidField] == request.auth.uid;
+    }
+
+    function changedKeys() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+
+    function onlyChanged(keys) {
+      return changedKeys().hasOnly(keys);
+    }
+
+    /* -------------------------------------------------------------- staff */
+    // Staff records and roles are written only by Cloud Functions (Admin SDK).
+    match /staff/{staffId} {
+      allow read: if isStaff();
+      allow write: if false;
+    }
+
+    /* ----------------------------------------------------------- students */
+    match /students/{studentId} {
+      allow read: if isStaff() || (signedIn() && request.auth.uid == studentId);
+
+      // Self-registration: a student may create only their own student record,
+      // with the student role, as an active account and no borrow counters.
+      allow create: if signedIn()
+        && request.auth.uid == studentId
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.role == 'student'
+        && request.resource.data.active == true
+        && request.resource.data.studentId is string
+        && request.resource.data.studentId.size() >= 4
+        && request.resource.data.studentId.size() <= 20
+        && request.resource.data.fullName is string
+        && request.resource.data.keys().hasAll(['studentId', 'fullName', 'class', 'active', 'role', 'uid', 'createdAt', 'updatedAt'])
+        && request.resource.data.keys().hasOnly([
+          'id', 'uid', 'studentId', 'fullName', 'class', 'email', 'active', 'role', 'interests',
+          'activeLoans', 'activeReservations', 'createdAt', 'updatedAt', 'lastLoginAt', 'createdBy'
+        ]);
+
+      // Staff maintain records (circulation counters); students edit only their
+      // own permitted profile fields — never class, student ID, role or status.
+      allow update: if isStaff()
+        || (signedIn() && request.auth.uid == studentId
+            && onlyChanged(['email', 'interests', 'updatedAt', 'phone', 'photoUrl']));
+
+      // Deleting a student is a Super Admin action performed server-side.
+      allow delete: if false;
+    }
+
+    // Student ID → sign-in address registry. Readable by staff only: anonymous
+    // clients resolve IDs through the resolveStudentLogin Cloud Function.
+    match /studentIds/{studentId} {
+      allow read: if isStaff();
+      allow create: if signedIn()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.studentId == studentId
+        && request.resource.data.loginEmail is string
+        && request.resource.data.loginEmail == request.auth.token.email.lower()
+        && request.resource.data.keys().hasOnly(['studentId', 'uid', 'loginEmail', 'createdAt']);
+      allow update, delete: if false;
+    }
+
+    /* -------------------------------------------------------------- books */
+    match /books/{bookId} {
+      allow read: if signedIn();
+      allow create, delete: if isManager();
+      // Anyone at the desk may adjust availability counters (issue/return);
+      // bibliographic edits stay with managers.
+      // Circulation inside a transaction rewrites the derived counters only.
+      allow update: if isManager()
+        || (isStaff() && onlyChanged([
+          'availableCopies', 'borrowedCopies', 'reservedCopies', 'lostCopies', 'damagedCopies',
+          'totalCopies', 'timesBorrowed', 'updatedAt'
+        ]));
+    }
+
+    match /bookCopies/{copyId} {
+      allow read: if signedIn();
+      allow create, delete: if isManager();
+      // Circulation changes copy status, condition and shelf position.
+      allow update: if isStaff();
+    }
+
+    match /shelves/{shelfId} {
+      allow read: if signedIn();
+      allow write: if isManager();
+    }
+
+    /* -------------------------------------------------------------- loans */
+    match /loans/{loanId} {
+      allow read: if isStaff() || isOwner('studentUid');
+      allow create: if isStaff() && request.resource.data.issuedBy == request.auth.uid;
+      allow update: if isStaff();
+      allow delete: if isManager();
+    }
+
+    /* ------------------------------------------------------- reservations */
+    // Students create and cancel reservations through Cloud Functions so the
+    // queue, the held copy and the counters move in one transaction.
+    match /reservations/{reservationId} {
+      allow read: if isStaff() || isOwner('studentUid');
+      allow create: if isStaff();
+      allow update, delete: if isStaff();
+    }
+
+    /* ------------------------------------------------------ notifications */
+    match /notifications/{notificationId} {
+      allow read: if isStaff() || isOwner('userUid');
+      allow create: if isStaff();
+      // A recipient may mark their own message read/unread and delete it.
+      allow update: if isStaff()
+        || (signedIn() && isOwner('userUid') && onlyChanged(['read', 'readAt']));
+      allow delete: if isStaff() || (signedIn() && isOwner('userUid'));
+    }
+
+    /* --------------------------------------------------- digital resources */
+    match /digitalResources/{resourceId} {
+      allow read: if isStaff() || (isStudent() && resource.data.published == true);
+      allow create, delete: if isManager();
+      allow update: if isManager()
+        || (isStudent() && onlyChanged(['views', 'downloads']));
+    }
+
+    /* ------------------------------------------------------- activity log */
+    // Append-only: staff can read the audit trail, nobody can rewrite history.
+    match /activityLogs/{logId} {
+      allow read: if isManager();
+      allow create: if signedIn() && request.resource.data.actorUid == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    /* ------------------------------------------------------------ settings */
+    match /settings/{settingId} {
+      allow read: if signedIn();
+      allow write: if isSuperAdmin();
+    }
+  }
+}

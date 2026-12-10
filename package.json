@@ -1,0 +1,33 @@
+{
+  "name": "tss-library",
+  "version": "1.0.0",
+  "description": "TSS Library \u2014 Library Management System for Tema Secondary School, Ghana",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "dev": "node tools/serve.mjs",
+    "test": "node --test \"tests/*.test.mjs\"",
+    "vendor": "esbuild node_modules/qrcode/lib/browser.js --bundle --minify --format=iife --global-name=QRCode --outfile=assets/vendor/qrcode.min.js",
+    "test:views": "node --test \"tests/views.test.mjs\""
+  },
+  "keywords": [
+    "library",
+    "firebase",
+    "school",
+    "ghana",
+    "tema"
+  ],
+  "author": "Tema Secondary School",
+  "license": "MIT",
+  "dependencies": {
+    "jsbarcode": "^3.12.3",
+    "jsqr": "^1.4.0",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "fake-indexeddb": "^6.2.9",
+    "jsdom": "^26.0.0"
+  }
+}
