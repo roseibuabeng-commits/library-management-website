@@ -100,5 +100,16 @@ export function countersFromCopies(copies = []) {
   const reserved = copies.filter((c) => c.status === 'reserved').length;
   const lost = copies.filter((c) => c.status === 'lost').length;
   const damaged = copies.filter((c) => c.status === 'damaged').length;
-  return { totalCopies: total, availableCopies: available, borrowedCopies: borrowed, reservedCopies: reserved, lostCopies: lost, damagedCopies: damaged };
+  // `onShelfCopies` = physically in the building (available + reserved holds).
+  // `unavailableCopies` = everything a reader cannot take from the shelf today.
+  return {
+    totalCopies: total,
+    availableCopies: available,
+    borrowedCopies: borrowed,
+    reservedCopies: reserved,
+    lostCopies: lost,
+    damagedCopies: damaged,
+    onShelfCopies: available + reserved,
+    unavailableCopies: borrowed + lost + damaged
+  };
 }

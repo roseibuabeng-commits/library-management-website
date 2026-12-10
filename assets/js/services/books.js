@@ -12,9 +12,24 @@ import { logActivity } from './activity.js';
 export const COPY_STATUSES = ['available', 'borrowed', 'reserved', 'lost', 'damaged', 'repair', 'withdrawn'];
 export const COPY_CONDITIONS = ['new', 'good', 'fair', 'poor'];
 
+/**
+ * School categories requested by the library: subject-based classification plus
+ * the reference, fiction and periodical shelves.
+ */
 export const DEFAULT_CATEGORIES = [
-  'Fiction', 'Drama', 'Folklore', 'Biography', 'History', 'Textbook', 'Study Guide',
-  'Reference', 'Atlas', 'Dictionary', 'Newspaper', 'General'
+  'Mathematics', 'Physics', 'Chemistry', 'Biology', 'English Language',
+  'Literature in English', 'Geography', 'History', 'Economics', 'Government',
+  'ICT', 'Dictionaries', 'Reference Materials', 'Atlas', 'Fiction',
+  'General Reading', 'Newspapers', 'Other'
+];
+
+/** Academic level a title is intended for. */
+export const ACADEMIC_LEVELS = ['SHS 1', 'SHS 2', 'SHS 3', 'All levels', 'Staff reference'];
+
+/** Reading purpose of a title (the "book preference" of the catalogue). */
+export const READING_PURPOSES = [
+  'Core textbook', 'Supplementary reading', 'Reference', 'Exam preparation',
+  'Leisure reading', 'Current affairs'
 ];
 
 export const DEFAULT_SUBJECTS = [
@@ -147,6 +162,9 @@ function normalizeBookInput(input, shelf) {
     publisher: String(input.publisher || '').trim(),
     publicationYear: input.publicationYear ? num(input.publicationYear) : null,
     shelfId: input.shelfId || shelf?.id || '',
+    shelfLocation: String(input.shelfLocation || '').trim() || (shelf ? shelf.location : ''),
+    academicLevel: ACADEMIC_LEVELS.includes(input.academicLevel) ? input.academicLevel : 'All levels',
+    readingPurpose: READING_PURPOSES.includes(input.readingPurpose) ? input.readingPurpose : 'Supplementary reading',
     coverUrl: input.coverUrl || '',
     coverPath: input.coverPath || '',
     status: input.status === 'archived' ? 'archived' : 'active',
@@ -233,7 +251,8 @@ export async function updateBook(bookId, patch, actor) {
   const existing = await repo.get('books', bookId);
   if (!existing) throw new Error('Book not found.');
   const allowed = ['title', 'author', 'isbn', 'bookCode', 'subject', 'category', 'description', 'publisher',
-    'publicationYear', 'shelfId', 'coverUrl', 'coverPath', 'status', 'featured', 'tags'];
+    'publicationYear', 'shelfId', 'shelfLocation', 'academicLevel', 'readingPurpose',
+    'coverUrl', 'coverPath', 'status', 'featured', 'tags'];
   const clean = {};
   for (const key of allowed) {
     if (patch[key] !== undefined) clean[key] = patch[key];

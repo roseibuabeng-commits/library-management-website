@@ -13,6 +13,7 @@ import {
 import { listShelves } from '../../services/shelves.js';
 import { uploadCoverImage, isImage } from '../../services/storage.js';
 import { openModal } from '../../core/ui.js';
+import { runProtectedChange } from '../../portal/approval.js';
 
 export const title = 'Add New Book';
 export const permission = 'books.manage';
@@ -295,37 +296,55 @@ export async function render(container, ctx) {
     try {
       if (isEdit) {
         payload.status = values.status || existing.status;
-        await updateBook(existing.id, payload, ctx.user);
-        toast('Book details saved.', 'success');
-        ctx.navigate('books');
+        const run = await runProtectedChange({
+          user: ctx.user,
+          key: 'bookEdit',
+          type: 'book.update',
+          targetId: existing.id,
+          targetLabel: payload.title,
+          before: existing,
+          proposed: { patch: payload },
+          direct: () => updateBook(existing.id, payload, ctx.user),
+          successMessage: 'Book details saved.'
+        });
+        if (run.status !== 'cancelled') ctx.navigate(run.status === 'queued' ? 'approvals' : 'books');
       } else {
         const copyCount = num(values.copies, 1);
-        const { book, copies: created } = await createBook(payload, ctx.user, {
-          copies: copyCount,
-          condition: values.condition
+        const run = await runProtectedChange({
+          user: ctx.user,
+          key: 'bookAdd',
+          type: 'book.create',
+          targetLabel: payload.title,
+          proposed: { book: payload, copies: copyCount, condition: values.condition },
+          direct: () => createBook(payload, ctx.user, { copies: copyCount, condition: values.condition }),
+          successMessage: `“${payload.title}” added to the collection.`
         });
-        toast(`“${book.title}” added with ${created.length} ${created.length === 1 ? 'copy' : 'copies'}.`, 'success');
-        const shelf = shelves.find((s) => s.id === book.shelfId);
-        openModal({
-          title: 'Title added to the collection',
-          body: `
-            <div class="alert alert-success">${icon('checkCircle')}<div>“${esc(book.title)}” is now in the catalogue with ${created.length} ${created.length === 1 ? 'copy' : 'copies'}.</div></div>
-            <dl class="detail-list mt-2">
-              <dt>Book code</dt><dd class="mono">${esc(book.bookCode)}</dd>
-              <dt>Shelf</dt><dd>${esc(shelf ? shelfLabel(shelf) : '—')}</dd>
-              <dt>Barcodes</dt><dd class="mono small">${created.map((c) => esc(c.barcode)).join('<br>')}</dd>
-            </dl>
-            <p class="small muted mt-2">Print and attach a label to each copy so it can be scanned at the desk.</p>`,
-          footer: `<a class="btn btn-secondary" href="#/books">Back to collection</a>
-            <button type="button" class="btn btn-primary" data-print>${icon('printer')} Print labels now</button>`,
-          onMount: ({ root, close }) => {
-            root.querySelector('[data-print]').addEventListener('click', () => {
-              close();
-              openLabelSheet(book, created);
-            });
-          }
-        });
-        ctx.navigate('books');
+        if (run.status === 'queued') {
+          ctx.navigate('approvals');
+        } else if (run.status === 'applied') {
+          const { book, copies: created } = run.outcome;
+          const shelf = shelves.find((s) => s.id === book.shelfId);
+          openModal({
+            title: 'Title added to the collection',
+            body: `
+              <div class="alert alert-success">${icon('checkCircle')}<div>“${esc(book.title)}” is now in the catalogue with ${created.length} ${created.length === 1 ? 'copy' : 'copies'}.</div></div>
+              <dl class="detail-list mt-2">
+                <dt>Book code</dt><dd class="mono">${esc(book.bookCode)}</dd>
+                <dt>Shelf</dt><dd>${esc(shelf ? shelfLabel(shelf) : '—')}</dd>
+                <dt>Barcodes</dt><dd class="mono small">${created.map((c) => esc(c.barcode)).join('<br>')}</dd>
+              </dl>
+              <p class="small muted mt-2">Print and attach a label to each copy so it can be scanned at the desk.</p>`,
+            footer: `<a class="btn btn-secondary" href="#/books">Back to collection</a>
+              <button type="button" class="btn btn-primary" data-print>${icon('printer')} Print labels now</button>`,
+            onMount: ({ root, close }) => {
+              root.querySelector('[data-print]').addEventListener('click', () => {
+                close();
+                openLabelSheet(book, created);
+              });
+            }
+          });
+          ctx.navigate('books');
+        }
       }
     } catch (err) {
       console.error(err);

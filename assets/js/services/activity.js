@@ -44,13 +44,30 @@ export const ACTIVITY_ACTIONS = {
   'settings.update': 'Settings updated',
   'notification.send': 'Announcement sent',
   'auth.login': 'Signed in',
-  'demo.reset': 'Demo data reset'
+  'demo.reset': 'Demo data reset',
+  'request.create': 'Change request submitted',
+  'request.approve': 'Change request approved',
+  'request.reject': 'Change request rejected',
+  'request.info': 'More information requested',
+  'request.cancel': 'Change request withdrawn',
+  'change.direct': 'Administrator change applied',
+  'staff.permissions': 'Staff permissions updated',
+  'staff.suspend': 'Staff account suspended',
+  'staff.restore': 'Staff account restored',
+  'admin.appointment_request': 'Administrator appointment requested',
+  'admin.appoint': 'Administrator appointed',
+  'admin.appointment_reject': 'Administrator appointment rejected',
+  'admin.demote': 'Administrator access removed',
+  'support.create': 'Support ticket created',
+  'support.update': 'Support ticket updated',
+  'support.assign': 'Support ticket assigned',
+  'auth.logout': 'Signed out'
 };
 
 /**
  * @param {{actor?: {uid?: string, name?: string, role?: string}|null, action: string, entityType?: string, entityId?: string, details?: string}} entry
  */
-export async function logActivity({ actor, action, entityType = '', entityId = '', details = '' }) {
+export async function logActivity({ actor, action, entityType = '', entityId = '', details = '', result = 'success', requestId = null }) {
   const record = {
     id: uid('log_'),
     actorUid: actor?.uid || 'system',
@@ -60,6 +77,8 @@ export async function logActivity({ actor, action, entityType = '', entityId = '
     entityType,
     entityId,
     details,
+    result,
+    requestId,
     createdAt: now()
   };
   try {

@@ -156,3 +156,95 @@ export function annualSeries(loans = [], year) {
   for (let m = 1; m <= 12; m++) keys.push(`${year}-${String(m).padStart(2, '0')}`);
   return { keys, ...monthlySeries(loans, keys) };
 }
+
+/**
+ * The ten headline figures used by the administrator dashboard.
+ * Titles are counted from `books`; every copy figure is counted from the
+ * individual `bookCopies` records, never from a cached total.
+ */
+export function libraryStatistics({ books = [], copies = [], shelves = [], students = [], staff = [], loans = [], reservations = [] } = {}, atMs = Date.now()) {
+  const byStatus = { available: 0, borrowed: 0, reserved: 0, lost: 0, damaged: 0, repair: 0, withdrawn: 0 };
+  for (const copy of copies) {
+    const status = COPY_STATUS_KEYS.includes(copy.status) ? copy.status : 'available';
+    byStatus[status] += 1;
+  }
+  const activeLoans = loans.filter((loan) => computeLoanStatus(loan, atMs) !== 'returned');
+  const overdue = activeLoans.filter((loan) => computeLoanStatus(loan, atMs) === 'overdue');
+  const activeReservations = reservations.filter((r) => ['pending', 'ready'].includes(r.status));
+  return {
+    titles: books.filter((b) => b.status !== 'archived').length,
+    archivedTitles: books.filter((b) => b.status === 'archived').length,
+    physicalCopies: copies.length,
+    onShelf: byStatus.available + byStatus.reserved,
+    available: byStatus.available,
+    onHold: byStatus.reserved,
+    borrowed: byStatus.borrowed,
+    unavailable: byStatus.borrowed + byStatus.lost + byStatus.damaged + byStatus.repair + byStatus.withdrawn,
+    damaged: byStatus.damaged,
+    lost: byStatus.lost,
+    inRepair: byStatus.repair,
+    withdrawn: byStatus.withdrawn,
+    shelves: shelves.length,
+    students: students.filter((s) => s.active !== false).length,
+    studentsTotal: students.length,
+    staff: staff.length,
+    activeStaff: staff.filter((s) => s.active !== false && s.suspended !== true).length,
+    suspendedStaff: staff.filter((s) => s.suspended === true).length,
+    administrators: staff.filter((s) => s.role === 'super_admin' && s.active !== false).length,
+    activeLoans: activeLoans.length,
+    overdue: overdue.length,
+    reservations: activeReservations.length,
+    byStatus
+  };
+}
+
+const COPY_STATUS_KEYS = ['available', 'borrowed', 'reserved', 'lost', 'damaged', 'repair', 'withdrawn'];
+
+/** Copy counts grouped by an arbitrary key (subject, category, shelf, preference). */
+export function distribution(books = [], copies = [], keyFn, { useCopies = true } = {}) {
+  const bookById = new Map(books.map((book) => [book.id, book]));
+  const counts = new Map();
+  if (useCopies) {
+    for (const copy of copies) {
+      const book = bookById.get(copy.bookId);
+      const key = String(keyFn(book || {}, copy) || 'Unclassified');
+      counts.set(key, (counts.get(key) || 0) + 1);
+    }
+  } else {
+    for (const book of books) {
+      if (book.status === 'archived') continue;
+      const key = String(keyFn(book) || 'Unclassified');
+      counts.set(key, (counts.get(key) || 0) + 1);
+    }
+  }
+  return Array.from(counts.entries())
+    .map(([label, value]) => ({ label, value }))
+    .sort((a, b) => b.value - a.value || a.label.localeCompare(b.label));
+}
+
+/** Copy-level availability broken down by class/category (for stacked charts). */
+export function availabilityByCategory(books = [], copies = []) {
+  const bookById = new Map(books.map((book) => [book.id, book]));
+  const rows = new Map();
+  for (const copy of copies) {
+    const book = bookById.get(copy.bookId) || {};
+    const key = book.category || 'Unclassified';
+    if (!rows.has(key)) rows.set(key, { label: key, available: 0, borrowed: 0, other: 0 });
+    const row = rows.get(key);
+    if (copy.status === 'available') row.available += 1;
+    else if (copy.status === 'borrowed') row.borrowed += 1;
+    else row.other += 1;
+  }
+  return Array.from(rows.values()).sort((a, b) => (b.available + b.borrowed + b.other) - (a.available + a.borrowed + a.other));
+}
+
+/** Titles that have never circulated vs. the most borrowed titles. */
+export function circulationCoverage(books = [], loans = []) {
+  const borrowedIds = new Set(loans.map((l) => l.bookId));
+  const neverBorrowed = books.filter((b) => b.status !== 'archived' && !borrowedIds.has(b.id));
+  return {
+    circulatingTitles: books.filter((b) => b.status !== 'archived' && borrowedIds.has(b.id)).length,
+    neverBorrowed: neverBorrowed.map((b) => ({ id: b.id, title: b.title })),
+    neverBorrowedCount: neverBorrowed.length
+  };
+}

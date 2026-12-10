@@ -31,6 +31,15 @@ export const DEFAULT_SETTINGS = {
   digitalAllowDownloadDefault: true,
   digitalMaxFileSizeMb: 25,
   weeklyOpeningHours: 'Mon–Fri 8:00 am – 5:00 pm · Sat 9:00 am – 1:00 pm',
+  // Library policies written out for readers and staff.
+  returnPolicy: 'Return books to the circulation desk by the due date. Books may be returned during library hours; the desk scans the copy label and stamps the return.',
+  overduePolicy: 'Overdue borrowers are notified and cannot borrow again until the book is returned. Repeated lateness is reported to the form tutor.',
+  lostDamagedPolicy: 'A lost or damaged copy must be reported immediately. The borrower replaces the copy or pays its current value; the record is marked lost or damaged.',
+  approvalRequiredFor: {
+    bookAdd: true, bookEdit: true, copyCount: true, shelfMove: true,
+    bookArchive: true, classification: true, digital: true, settings: true
+  },
+  approvalNotifyReviewers: true,
   updatedAt: null,
   updatedBy: null
 };
@@ -42,7 +51,9 @@ export const EDITABLE_SETTING_FIELDS = [
   'reservationLimit', 'reservationHoldDays', 'blockOverdueBorrowers',
   'allowStudentSelfRegistration', 'requireStaffApprovalForStudents',
   'notifyOnReservationReady', 'notifyOverdueDaysBefore',
-  'digitalAllowDownloadDefault', 'digitalMaxFileSizeMb', 'weeklyOpeningHours'
+  'digitalAllowDownloadDefault', 'digitalMaxFileSizeMb', 'weeklyOpeningHours',
+  'returnPolicy', 'overduePolicy', 'lostDamagedPolicy',
+  'approvalRequiredFor', 'approvalNotifyReviewers'
 ];
 
 let cache = null;

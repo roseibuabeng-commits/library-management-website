@@ -294,6 +294,9 @@ export function buildSeedData(nowMs = Date.now()) {
       coverUrl: '',
       coverPath: '',
       shelfId: def.shelfId,
+      shelfLocation: (SHELF_DEFS.find((sh) => sh.id === def.shelfId) || {}).location || '',
+      academicLevel: def.level || 'All levels',
+      readingPurpose: def.purpose || 'Supplementary reading',
       totalCopies: def.copies,
       availableCopies: def.copies,
       borrowedCopies: 0,
@@ -312,6 +315,9 @@ export function buildSeedData(nowMs = Date.now()) {
   const staff = STAFF_DEFS.map((s, i) => ({
     ...s,
     active: true,
+    suspended: false,
+    suspendedReason: '',
+    permissionOverrides: {},
     createdAt: day(380 - i, nowMs),
     updatedAt: day(30, nowMs),
     lastLoginAt: day(i, nowMs)
@@ -416,6 +422,10 @@ export function buildSeedData(nowMs = Date.now()) {
     book.availableCopies = copies.filter((c) => c.status === 'available').length;
     book.borrowedCopies = copies.filter((c) => c.status === 'borrowed').length;
     book.reservedCopies = copies.filter((c) => c.status === 'reserved').length;
+    book.lostCopies = copies.filter((c) => c.status === 'lost').length;
+    book.damagedCopies = copies.filter((c) => c.status === 'damaged').length;
+    book.onShelfCopies = book.availableCopies + book.reservedCopies;
+    book.unavailableCopies = book.borrowedCopies + book.lostCopies + book.damagedCopies;
     book.timesBorrowed = loans.filter((l) => l.bookId === book.id).length;
   }
 
@@ -584,6 +594,14 @@ export function buildSeedData(nowMs = Date.now()) {
     digitalAllowDownloadDefault: true,
     digitalMaxFileSizeMb: 25,
     weeklyOpeningHours: 'Mon–Fri 8:00 am – 5:00 pm · Sat 9:00 am – 1:00 pm',
+    returnPolicy: 'Return books to the circulation desk by the due date. Books may be returned during library hours; the desk scans the copy label and stamps the return.',
+    overduePolicy: 'Overdue borrowers are notified and cannot borrow again until the book is returned. Repeated lateness is reported to the form tutor.',
+    lostDamagedPolicy: 'A lost or damaged copy must be reported immediately. The borrower replaces the copy or pays its current value; the record is marked lost or damaged.',
+    approvalRequiredFor: {
+      bookAdd: true, bookEdit: true, copyCount: true, shelfMove: true,
+      bookArchive: true, classification: true, digital: true, settings: true
+    },
+    approvalNotifyReviewers: true,
     updatedAt: day(30, nowMs),
     updatedBy: 'stf_akosua'
   }];
@@ -654,11 +672,110 @@ export function buildSeedData(nowMs = Date.now()) {
     ...students.map((s) => ({ uid: s.id, email: s.email ? s.email.toLowerCase() : `${s.studentId.toLowerCase()}@students.tsslibrary.app`, role: 'student', entity: 'student', password: 'student2026' }))
   ];
 
+  /* ----------------------------------------------- governance & support */
+  const changeRequests = [
+    {
+      id: 'req_0001', type: 'book.update', entityType: 'book',
+      targetId: 'bk_core_maths', targetLabel: 'Core Mathematics for Senior High Schools',
+      before: { publisher: 'Sedco', publicationYear: 2019 },
+      proposed: { patch: { publisher: 'Sedco Publishing', publicationYear: 2020 } },
+      reason: 'The replacement stock is the 2020 imprint; the catalogue still shows 2019.',
+      summary: 'Book edit: Core Mathematics for Senior High Schools — publisher, publicationYear',
+      status: 'pending', requestedByUid: 'stf_kwame', requestedByName: 'Mr. Kwame Asare',
+      requestedByRole: 'librarian', createdAt: day(3, nowMs),
+      reviewedByUid: null, reviewedByName: null, reviewedAt: null, reviewComments: '', infoMessage: '', appliedAt: null
+    },
+    {
+      id: 'req_0002', type: 'book.copies', entityType: 'book',
+      targetId: 'bk_things_fall_apart', targetLabel: 'Things Fall Apart',
+      before: null, proposed: { count: 4, condition: 'good' },
+      reason: 'Four replacement copies were donated by the PTA and are on the trolley.',
+      summary: 'Add copies: Things Fall Apart — +4 copies',
+      status: 'pending', requestedByUid: 'stf_efua', requestedByName: 'Ms. Efua Danso',
+      requestedByRole: 'library_staff', createdAt: day(1, nowMs),
+      reviewedByUid: null, reviewedByName: null, reviewedAt: null, reviewComments: '', infoMessage: '', appliedAt: null
+    },
+    {
+      id: 'req_0003', type: 'book.classify', entityType: 'book',
+      targetId: 'bk_homegoing', targetLabel: 'Homegoing',
+      before: { category: 'Fiction', academicLevel: 'All levels' },
+      proposed: { patch: { category: 'Literature in English', academicLevel: 'SHS 2', readingPurpose: 'Supplementary reading' } },
+      reason: 'The Literature department has added it to the SHS 2 reading list.',
+      summary: 'Change classification: Homegoing',
+      status: 'approved', requestedByUid: 'stf_kwame', requestedByName: 'Mr. Kwame Asare',
+      requestedByRole: 'librarian', createdAt: day(9, nowMs),
+      reviewedByUid: 'stf_akosua', reviewedByName: 'Mrs. Akosua Boateng', reviewedAt: day(8, nowMs),
+      reviewComments: 'Approved — matches the department reading list.', infoMessage: '', appliedAt: day(8, nowMs)
+    },
+    {
+      id: 'req_0004', type: 'book.archive', entityType: 'book',
+      targetId: 'bk_ghana_reader', targetLabel: 'Ghana Reader (out-of-date edition)',
+      before: { status: 'active' }, proposed: { status: 'archived' },
+      reason: 'Only two tattered copies remain and the syllabus changed.',
+      summary: 'Archive book: Biology for SHS (2008 edition)',
+      status: 'rejected', requestedByUid: 'stf_efua', requestedByName: 'Ms. Efua Danso',
+      requestedByRole: 'library_staff', createdAt: day(14, nowMs),
+      reviewedByUid: 'stf_akosua', reviewedByName: 'Mrs. Akosua Boateng', reviewedAt: day(12, nowMs),
+      reviewComments: 'Keep it for now — the evening remedial class still uses it.', infoMessage: '', appliedAt: null
+    }
+  ];
+
+  const adminAppointments = [
+    {
+      id: 'apt_0001', staffUid: 'stf_kwame', staffName: 'Mr. Kwame Asare',
+      staffEmail: 'kwame.asare@tss.edu.gh', staffRole: 'librarian',
+      requestedByUid: 'stf_akosua', requestedByName: 'Mrs. Akosua Boateng',
+      reason: 'Kwame runs the library day to day and should be able to approve stock changes when I am on leave.',
+      status: 'pending', reviewedByUid: null, reviewedByName: null, reviewedAt: null,
+      reviewComments: '', createdAt: day(2, nowMs)
+    }
+  ];
+
+  const supportTickets = [
+    {
+      id: 'sup_0001', ticketNumber: 'TSS-SUP-' + new Date(nowMs).getFullYear() + '-0001',
+      reporterUid: 'stf_efua', reporterName: 'Ms. Efua Danso', reporterRole: 'library_staff',
+      reporterIdentifier: 'TSS-LIB-003', email: 'efua.danso@tss.edu.gh', phone: '+233 24 555 0103',
+      category: 'QR / barcode scanning problems', title: 'Scanner will not read shelf labels',
+      description: 'The camera scanner works on books but will not focus on the printed shelf labels in Bay C. Manual entry works, so the desk is not blocked.',
+      status: 'progress', assignedToUid: 'stf_akosua', assignedToName: 'Mrs. Akosua Boateng',
+      responses: [
+        { id: 'rep_0001', authorUid: 'stf_akosua', authorName: 'Mrs. Akosua Boateng', authorRole: 'super_admin', message: 'Thanks — I have asked for the Bay C labels to be reprinted at a larger size.', internal: false, createdAt: day(1, nowMs) }
+      ],
+      attachmentPath: '', attachmentName: '', attachmentUrl: '',
+      createdAt: day(5, nowMs), updatedAt: day(1, nowMs), resolvedAt: null
+    },
+    {
+      id: 'sup_0002', ticketNumber: 'TSS-SUP-' + new Date(nowMs).getFullYear() + '-0002',
+      reporterUid: 'stu_ama', reporterName: 'Ama Serwaa', reporterRole: 'Student',
+      reporterIdentifier: 'TSS2024001', email: 'ama.serwaa@tss.edu.gh', phone: '',
+      category: 'Digital library problems', title: 'PDF will not open on the library tablet',
+      description: 'The digital library page loads but the reader stays blank on the shared tablet in the reading room. It works on my phone.',
+      status: 'pending', assignedToUid: null, assignedToName: '', responses: [],
+      attachmentPath: '', attachmentName: '', attachmentUrl: '',
+      createdAt: day(2, nowMs), updatedAt: day(2, nowMs), resolvedAt: null
+    },
+    {
+      id: 'sup_0003', ticketNumber: 'TSS-SUP-' + new Date(nowMs).getFullYear() + '-0003',
+      reporterUid: 'stf_kwame', reporterName: 'Mr. Kwame Asare', reporterRole: 'librarian',
+      reporterIdentifier: 'TSS-LIB-002', email: 'kwame.asare@tss.edu.gh', phone: '+233 24 555 0102',
+      category: 'Borrowing and return problems', title: 'Return shows an overdue warning after renewal',
+      description: 'After renewing a loan the due date changed correctly, but the dashboard still counted the loan as overdue until the next sign-in.',
+      status: 'resolved', assignedToUid: 'stf_akosua', assignedToName: 'Mrs. Akosua Boateng',
+      responses: [
+        { id: 'rep_0002', authorUid: 'stf_akosua', authorName: 'Mrs. Akosua Boateng', authorRole: 'super_admin', message: 'The dashboard now recalculates loan status from the due date on every load. Please confirm it looks right at the desk.', internal: false, createdAt: day(3, nowMs) }
+      ],
+      attachmentPath: '', attachmentName: '', attachmentUrl: '',
+      createdAt: day(11, nowMs), updatedAt: day(3, nowMs), resolvedAt: day(3, nowMs)
+    }
+  ];
+
   return {
     version: SEED_VERSION,
     collections: {
       shelves, books, bookCopies, staff, students, studentIds, loans, reservations,
-      notifications: expandedNotifications, digitalResources, activityLogs, settings
+      notifications: expandedNotifications, digitalResources, activityLogs, settings,
+      changeRequests, adminAppointments, supportTickets
     },
     accounts,
     files

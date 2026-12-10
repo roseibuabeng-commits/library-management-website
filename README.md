@@ -2,7 +2,7 @@
 
 A complete library management system for **Tema Secondary School**, Community 11, Tema, Greater Accra Region, Ghana.
 
-Two portals — one for library staff, one for students — share a single catalogue, circulation record and policy set. The staff console runs the day-to-day library (copies, shelves, issues, returns, reservations, students, digital resources, reports, accounts, settings); the student portal lets a student search the catalogue, see exactly where a book sits, reserve a title and follow their queue position, track due dates and read approved PDFs.
+Two portals — one for library staff, one for students — share a single catalogue, circulation record and policy set, plus an **administrator approval workflow** for every change that is not routine circulation. The staff console runs the day-to-day library (copies, shelves, issues, returns, reservations, students, digital resources, reports, accounts, settings); the student portal lets a student search the catalogue, see exactly where a book sits, reserve a title and follow their queue position, track due dates and read approved PDFs.
 
 Built with plain HTML5, CSS3 and modern JavaScript ES modules, backed by Firebase (Authentication, Cloud Firestore, Cloud Storage, Cloud Functions). **No build step, no framework, no bundler required to run it.**
 
@@ -32,28 +32,55 @@ Staff sign in at `/staff/login.html`; students at `/student/login.html`. Student
 
 ---
 
+## What's new in version 2.0
+
+The school's upgrade request (15 points) is implemented across both portals:
+
+| Area | Where |
+| --- | --- |
+| Richer book records (academic level, reading purpose, keywords, shelf location, cover, copies) | Add / Edit Book, classification workspace |
+| Advanced statistics from live records — 18 administrator counters, issue/return trend, shelves, subjects, categories, top titles, overdue and attention lists | Dashboard, Reports |
+| Book classification and reading-preference workspace | `#/classification` |
+| Administrator Approval Centre (before → proposed diff, approve, reject, ask for information, withdraw) | `#/approvals` |
+| Multiple administrators through a two-person appointment workflow | Staff Management → Appointments |
+| Per-account permissions on top of role defaults (29 permissions, 9 groups) | Staff Management → Accounts → Permissions |
+| Staff dashboard with own requests, activity, permissions and notifications | `#/dashboard` (staff branch) |
+| Settings information centre (school, system status, policies, accounts, approvals, support) | `#/settings` |
+| Contact / report-a-problem tickets, 11 categories, five statuses, printable receipt, private conversation | `#/support` (both portals) |
+| Activity monitoring and audit export | Staff Management → Activity & audit, Reports |
+| Security rules, indexes, storage rules and Cloud Functions for the new collections | `firestore.rules`, `firestore.indexes.json`, `storage.rules`, `functions/index.js` |
+
+Routine circulation — issuing, returning, renewing and holding a copy — is **not** routed through approvals. Everything that changes the catalogue, shelves, classifications, digital library or policy is.
+
+> Honesty note: the demo backend runs entirely in the browser and is fully exercised by the automated tests. Firestore rules, Storage rules and Cloud Functions are written and syntax-checked but have **not** been run against a Firebase project (none was available here). See [docs/CHECKLIST.md](docs/CHECKLIST.md) for the exact verification status of every item.
+
+---
+
 ## Portals and modules
 
 **Staff console** (`/staff/`)
 
 | Module | What it does |
 | --- | --- |
-| Dashboard | Stock, circulation and overdue snapshot, quick actions, recent activity |
+| Dashboard | Administrators: 18 live counters, pending approvals, issue/return trend, staff activity, shelf and subject charts, most-borrowed titles and a "needs attention" list. Staff: collection snapshot, own requests, borrowing chart, permissions and notices |
 | Books Collection | Searchable catalogue of titles, filters, covers, availability, copy panels |
 | Add / Edit Book | Title details, cover upload, initial copies, shelf assignment, barcode generation |
 | Shelves | The nine school shelves, capacity, location and the copies assigned to each |
 | Borrowing & Returns | Issue by copy, return, renew, mark lost/damaged, per-loan history |
 | Reservations | Queue with positions, hold a copy, release a hold, cancel, expire stale holds |
 | Students | Student register, create/edit accounts, activate/deactivate, borrowing summary |
-| Digital Library | Upload PDFs, publish/unpublish, allow/deny downloads, embedded viewer |
+| Digital Library | Upload PDFs, publish/unpublish, allow/deny downloads, embedded viewer (staff uploads go to approval) |
+| Book Classification | Subject, purpose, level and category charts; per-title and bulk classification through the approval workflow |
+| Approval Centre | Every pending, approved, rejected and information-requested change with a before → proposed diff; approve, reject, ask for information, withdraw |
+| Help & Support | Report a problem (11 categories, 5 MB attachment), follow replies, print a receipt, support-desk triage and assignment |
 | Reports & Analytics | Date-range reports, monthly/annual charts, top books and readers, CSV exports |
 | Notifications | Inbox, announcement composer (students / staff / all / one class) |
-| Staff Management | Staff accounts, roles, activation, role-permission matrix, audit feed |
-| System Settings | School identity, borrowing policy, digital defaults, data and backup tools |
+| Staff Management | Accounts (role, status, override count, last sign-in), 29-permission matrix per person, administrator appointments, activity and audit with CSV export |
+| System Settings | Information centre: school identity, system status and data health, library policies, accounts and security, approval switches, embedded support form and backup tools |
 
 **Student portal** (`/student/`)
 
-Dashboard with current loans and due dates · catalogue search and filters · book detail with shelf location and copy availability · reservations with queue position · borrowing history · digital library with embedded PDF reader · notifications · profile with permitted edits and reading interests.
+Dashboard with current loans and due dates · catalogue search and filters · book detail with shelf location and copy availability · reservations with queue position · borrowing history · digital library with embedded PDF reader · notifications · profile with permitted edits and reading interests · **Help & Support** with private tickets, replies and a printable receipt.
 
 ---
 
@@ -65,8 +92,8 @@ Enforced in three places: navigation/route guards in the browser, Firestore and 
 | --- | :-: | :-: | :-: | :-: |
 | Dashboard | ✓ | ✓ | ✓ | own |
 | Books: view | ✓ | ✓ | ✓ | ✓ |
-| Books: add / edit / delete | ✓ | ✓ | — | — |
-| Copies and shelves | ✓ | ✓ | — | — |
+| Books: add / edit / delete | ✓ direct | request → approval | request if granted | — |
+| Copies, shelves, classification | ✓ direct | request → approval | request if granted | — |
 | Issue / return / renew | ✓ | ✓ | ✓ | — |
 | Reservations | ✓ | ✓ | ✓ | own, create/cancel |
 | Students | ✓ | ✓ | view | own profile fields |
@@ -74,9 +101,22 @@ Enforced in three places: navigation/route guards in the browser, Firestore and 
 | Reports | ✓ | ✓ | — | — |
 | Notifications | ✓ | ✓ | view | own |
 | Staff accounts and roles | ✓ | — | — | — |
-| System settings | ✓ | view | — | — |
+| Per-account permission overrides | ✓ | — | — | — |
+| Review change requests | ✓ | if granted | if granted | — |
+| Nominate / approve administrators | ✓ | — | — | — |
+| System settings | ✓ direct | request → approval | — | — |
+| Support tickets | all | all | own (+ all if granted) | own |
 
-A staff record's `role` and `active` flag are the single source of truth; the client never decides them.
+A staff record's `role`, `active` flag and `permissionOverrides` are the single source of truth; the client never decides them. Permission overrides are written only by an administrator (Cloud Function in Firebase mode), and administrators always hold the full set.
+
+### The approval workflow
+
+1. A staff member (librarian or desk staff) fills in an ordinary form — add a book, edit a title, move a shelf, classify, upload a PDF, change policy.
+2. Instead of writing the record, the client submits a **change request** (`changeRequests`) with the before and proposed values and a written reason.
+3. Any *other* administrator opens **Approval Centre**, compares the diff, and approves, rejects, or asks for more information. Self-review is refused; a request that fails to apply is automatically rejected with the error.
+4. Approval applies the change through the same service layer, notifies the requester and writes to the activity log.
+
+Administrators apply changes directly (still audited). Settings → Approvals can switch the gate off per action, and every switch is itself audited. In Firebase mode `submitChangeRequest` and `reviewChangeRequest` repeat the permission checks with the Admin SDK, and Security Rules deny direct client writes to books, shelves, digital resources and settings — so editing frontend code cannot bypass the gate.
 
 ---
 
@@ -97,7 +137,10 @@ Firestore collections (all timestamps are numeric epoch milliseconds, which keep
 | `notifications` | One document per recipient, read state per person |
 | `digitalResources` | PDF metadata, `published`, `allowDownload`, storage path |
 | `activityLogs` | Append-only audit trail |
-| `settings` | Single `library` document with school identity and policy |
+| `changeRequests` | Approval Centre: type, target, `before`, `proposed`, reason, status, reviewer, comments |
+| `adminAppointments` | Administrator nominations and their second-administrator decision |
+| `supportTickets` | Ticket number, category, reporter, conversation, status, assignee, attachment |
+| `settings` | `library` document (identity, policy, approval switches) and `supportCounter` (ticket numbers) |
 
 A **book** is a title; a **copy** is the thing on the shelf. `TSS-FIC-0001-02` is copy 2 of book code `FIC-0001`. Every copy carries a QR payload (`TSSLIB:COPY:<barcode>`) and a Code 128 barcode printed from the same value, so a phone camera or a USB scanner both work.
 
@@ -118,13 +161,16 @@ A **book** is a title; a **copy** is the thing on the shelf. `TSS-FIC-0001-02` i
 │   │   │                       permissions, UI kit, charts, barcode, seed
 │   │   ├── services/           Settings, books, copies, shelves, loans,
 │   │   │                       reservations, students, accounts, digital,
-│   │   │                       notifications, activity, storage, functions
+│   │   │                       notifications, activity, storage, functions,
+│   │   │                       approvals, admin, support
 │   │   ├── domain/             Pure business rules: circulation, reservations,
 │   │   │                       recommendations, reports
-│   │   ├── portal/             Shell, router, shared components, entry points
-│   │   └── views/staff|student 12 staff views + 7 student views
+│   │   ├── portal/             Shell, router, shared components (scanner,
+│   │   │                       support tickets, approval prompt), entry points
+│   │   └── views/staff|student 15 staff views + 8 student views
 │   └── vendor/                 qrcode, jsQR, JsBarcode (MIT, vendored)
-├── functions/                  Cloud Functions (account admin, reservations)
+├── functions/                  Cloud Functions (accounts, reservations,
+│                               approvals, appointments, permissions, support)
 ├── firestore.rules             Role-based Firestore security rules
 ├── firestore.indexes.json      Composite indexes
 ├── storage.rules               Storage security rules
@@ -139,13 +185,15 @@ A **book** is a title; a **copy** is the thing on the shelf. `TSS-FIC-0001-02` i
 ## Testing
 
 ```bash
-npm test                  # 56 tests: data layer, features, views and interactions
+npm test                  # 74 tests: data layer, features, governance, views and interactions
 npm run test:views        # DOM smoke tests only (jsdom)
 ```
 
 The data-layer suite exercises the real services against the real IndexedDB backend: demo data consistency, password hashing, both sign-in flows, limits, overdue blocks, renewals, reservation queues and holds, account creation, notifications, digital publishing, reports, recommendations, barcode parsing and student profile whitelisting. A feature suite adds catalogue search and pagination, the permission matrix, announcement targeting, PDF validation, CSV quoting, settings propagation, label payloads and lost-copy handling.
 
-The view suite renders all 12 staff views and all 7 student views with the demo dataset inside jsdom, catching import errors, template crashes and empty output, then drives the real search, filter and tab controls.
+The governance suite drives the real approval workflow (queue → approve → applied, reject, self-review refusal, permission overrides, two-person appointments, last-administrator protection) and the support ticket lifecycle (numbering, privacy, replies, status changes, printable receipt data).
+
+The view suite renders all 15 staff views and all 8 student views with the demo dataset inside jsdom, catching import errors, template crashes and empty output, then drives the real search, filter and tab controls.
 
 The 15-point manual/automated checklist and its *actual* verified status is in [docs/CHECKLIST.md](docs/CHECKLIST.md) — no feature is claimed as verified just because it exists.
 
@@ -171,14 +219,15 @@ The security model, what the rules enforce and the known limitations are documen
 - No `allow read, write: if true` anywhere; unknown paths are closed.
 - Roles and account status are re-read server-side for every request.
 - Password hashes never touch Firestore — Firebase Authentication holds credentials; demo mode uses PBKDF2 (120k iterations) in IndexedDB.
-- PDFs are private objects; students can only read published resources.
+- PDFs are private objects; students can only read published resources; support attachments are capped at 5 MB and reachable only through unguessable download tokens.
+- Staff cannot write catalogue, shelf, digital or settings records directly: those writes happen in Cloud Functions after an administrator approves the request. Client-side permission overrides only shape the interface.
 - No service-account keys, admin credentials or real API keys exist in the frontend.
 
 ---
 
 ## Status
 
-Working and tested in demo mode. Live Firebase deployment is pending the school's project credentials (see INSTALLATION).
+Working and tested in demo mode (72 automated tests). The approval workflow, staff permissions, administrator appointments, support tickets, classification and settings information centre are implemented and exercised against the real demo services. Live Firebase deployment is pending the school's project credentials (see INSTALLATION); rules, indexes and the 15 Cloud Functions are written and syntax-checked but not yet deployed or emulator-tested.
 
 "Recommended for You" is deliberately **not** presented as AI: it is a deterministic, explainable rule set (chosen interests, category popularity, the student's class and borrowing history), and every suggestion shows the reason it was picked.
 

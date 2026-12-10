@@ -40,6 +40,16 @@ service firebase.storage {
       return isStaff() && (staffRole() == 'super_admin' || staffRole() == 'librarian');
     }
 
+    function hasOverride(permission) {
+      return isStaff()
+        && firestore.get(/databases/(default)/documents/staff/$(request.auth.uid)).data.get('permissionOverrides', {}).get(permission, false) == true;
+    }
+
+    /** Uploading a pending digital resource is allowed with digital.manage. */
+    function canUploadDigital() {
+      return isManager() || hasOverride('digital.manage');
+    }
+
     function isStudent() {
       return signedIn()
         && firestore.exists(/databases/(default)/documents/students/$(request.auth.uid))
@@ -53,10 +63,21 @@ service firebase.storage {
 
     match /digital/{resourceId}/{fileName} {
       allow read: if isStaff() || (isStudent() && resourceIsPublished(resourceId));
-      allow write: if isManager()
+      allow write: if canUploadDigital()
         && request.resource.size < 25 * 1024 * 1024
         && request.resource.contentType.matches('application/pdf');
       allow delete: if isManager();
+    }
+
+    // Support attachments: the reporter uploads before the ticket is created.
+    // Any signed-in account may upload a ticket attachment (5 MB, PDF or image);
+    // files are only reachable through an unguessable download token.
+    match /support/{ticketId}/{fileName} {
+      allow create: if signedIn()
+        && request.resource.size < 5 * 1024 * 1024
+        && (request.resource.contentType.matches('image/.*') || request.resource.contentType == 'application/pdf');
+      allow read: if signedIn();
+      allow update, delete: if isManager();
     }
 
     match /covers/{fileName} {

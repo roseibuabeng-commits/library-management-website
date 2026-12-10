@@ -747,6 +747,49 @@ body.modal-open { overflow: hidden; }
 .queue-pos.is-first { background: var(--teal-50); color: var(--teal-700); }
 
 /* ------------------------------------------------------------- 21. Print */
+/* ---------------------------------------- 21b. Approvals, tickets, permissions */
+.stat.is-blue::after { background: var(--blue-500, #2e90fa); }
+.stat.is-blue .stat-icon { background: var(--blue-50); color: #175cd3; }
+.stat.is-teal::after { background: var(--teal-500); }
+.stat.is-teal .stat-icon { background: var(--teal-50); color: var(--teal-700); }
+
+.chip-row { display: flex; flex-wrap: wrap; gap: .35rem; }
+.chip { display: inline-flex; align-items: center; gap: .3rem; padding: .2rem .55rem; border-radius: 999px; border: 1px solid var(--border); background: var(--surface, #f8fafc); font-size: .72rem; color: var(--ink-600); white-space: nowrap; }
+.chip.is-granted { background: var(--green-50); border-color: #abefc6; color: var(--green-700, #067647); }
+.chip.is-removed { background: var(--red-50); border-color: #fecdca; color: var(--red-600); text-decoration: line-through; }
+.chip.is-risky { background: var(--amber-50); border-color: #fedf89; color: var(--amber-700, #b54708); }
+
+.b-check { width: 16px; height: 16px; accent-color: var(--teal-600); cursor: pointer; }
+
+.perm-group { border: 1px solid var(--border); border-radius: var(--radius-md, 10px); padding: .85rem 1rem; margin-bottom: .75rem; }
+.perm-group-head { display: flex; align-items: center; justify-content: space-between; gap: .5rem; margin-bottom: .5rem; }
+.perm-group-head h4 { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--ink-500); margin: 0; }
+.perm-row { display: flex; align-items: flex-start; gap: .6rem; padding: .4rem 0; border-top: 1px solid var(--border); }
+.perm-row:first-of-type { border-top: 0; }
+.perm-row label { display: flex; gap: .55rem; align-items: flex-start; cursor: pointer; font-size: .82rem; }
+.perm-row .perm-desc { display: block; font-size: .72rem; color: var(--ink-500); margin-top: .1rem; }
+.perm-risky { font-size: .65rem; font-weight: 600; text-transform: uppercase; letter-spacing: .05em; color: var(--amber-700, #b54708); background: var(--amber-50); border: 1px solid #fedf89; border-radius: 4px; padding: 0 .3rem; }
+
+.ticket-msg { border: 1px solid var(--border); border-radius: var(--radius-md, 10px); padding: .7rem .85rem; background: #fff; }
+.ticket-msg.is-staff { background: var(--teal-50); border-color: #b9e6e8; }
+.ticket-meta { display: flex; justify-content: space-between; gap: .5rem; align-items: baseline; }
+
+.faq { border-bottom: 1px solid var(--border); padding: .65rem 0; }
+.faq:last-child { border-bottom: 0; }
+.faq summary { cursor: pointer; font-size: .85rem; font-weight: 500; color: var(--ink-900); list-style: none; display: flex; justify-content: space-between; gap: .5rem; }
+.faq summary::-webkit-details-marker { display: none; }
+.faq summary::after { content: "+"; color: var(--ink-400); flex: none; }
+.faq[open] summary::after { content: "\2212"; }
+.faq p { font-size: .8rem; color: var(--ink-500); margin: .45rem 0 0; max-width: 60ch; }
+
+.timeline-flow { display: flex; flex-direction: column; gap: .65rem; }
+.flow-step { display: flex; gap: .75rem; align-items: flex-start; }
+.flow-dot { width: 10px; height: 10px; border-radius: 50%; background: var(--teal-500); margin-top: .32rem; flex: none; box-shadow: 0 0 0 3px var(--teal-50); }
+.flow-step strong { font-size: .82rem; }
+
+.print-ticket .detail-list { grid-template-columns: 140px minmax(0, 1fr); }
+.print-ticket h3 { color: var(--ink-900); }
+
 @media print {
   .sidebar, .topbar, .no-print, .mode-banner, .toast-stack, .site-header, .site-footer,
   .page-header .actions, .pagination, .modal-footer, .btn, .sidebar-scrim { display: none !important; }

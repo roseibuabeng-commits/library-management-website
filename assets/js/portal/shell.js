@@ -305,14 +305,17 @@ function renderShell(type, config, user) {
   const navGroups = type === 'staff'
     ? [
         { label: 'Overview', ids: ['dashboard'] },
-        { label: 'Collection', ids: ['books', 'add-book', 'shelves', 'digital'] },
+        { label: 'Collection', ids: ['books', 'add-book', 'classification', 'shelves', 'digital'] },
         { label: 'Circulation', ids: ['circulation', 'reservations'] },
-        { label: 'People', ids: ['students', 'staff'] },
-        { label: 'Insight', ids: ['reports', 'notifications', 'settings'] }
+        { label: 'People', ids: ['students'] },
+        { label: 'Administration', ids: ['approvals', 'staff'] },
+        { label: 'Insight', ids: ['reports', 'notifications'] },
+        { label: 'Help', ids: ['support', 'settings'] }
       ]
     : [
         { label: 'Library', ids: ['dashboard', 'catalogue', 'loans', 'reservations', 'digital'] },
-        { label: 'Account', ids: ['notifications', 'profile'] }
+        { label: 'Account', ids: ['notifications', 'profile'] },
+        { label: 'Help', ids: ['support'] }
       ];
 
   const navHtml = navGroups.map((group) => {

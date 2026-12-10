@@ -85,9 +85,12 @@ const STAFF_VIEWS = [
   ['reservations', './views/staff/reservations.js', {}],
   ['students', './views/staff/students.js', {}],
   ['digital', './views/staff/digital.js', {}],
+  ['classification', './views/staff/classification.js', {}],
+  ['approvals', './views/staff/approvals.js', {}],
   ['reports', './views/staff/reports.js', {}],
   ['notifications', './views/staff/notifications.js', {}],
   ['staff', './views/staff/staff.js', {}],
+  ['support', './views/staff/support.js', {}],
   ['settings', './views/staff/settings.js', {}]
 ];
 
@@ -109,7 +112,8 @@ const STUDENT_VIEWS = [
   ['reservations', './views/student/reservations.js'],
   ['digital', './views/student/digital.js'],
   ['notifications', './views/student/notifications.js'],
-  ['profile', './views/student/profile.js']
+  ['profile', './views/student/profile.js'],
+  ['support', './views/student/support.js']
 ];
 
 for (const [name, file] of STUDENT_VIEWS) {
@@ -183,4 +187,31 @@ test('staff notifications tab switches between all and unread', async () => {
   unread.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
   await wait(80);
   assert.ok(unread.classList.contains('is-active'), 'unread tab becomes active');
+});
+
+test('settings information centre switches between its sections', async () => {
+  const ctx = makeCtx(staffUser, 'staff');
+  await renderView('../assets/js/views/staff/settings.js', ctx);
+  assert.ok(ctx.host.querySelector('#school-form'), 'school section renders first');
+  const policies = ctx.host.querySelector('#settings-tabs [data-tab="policies"]');
+  assert.ok(policies, 'policy tab exists');
+  policies.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+  await wait(80);
+  assert.ok(ctx.host.querySelector('#policy-form'), 'policy form replaces the panel');
+  const approvalsTab = ctx.host.querySelector('#settings-tabs [data-tab="approvals"]');
+  approvalsTab.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+  await wait(80);
+  assert.ok(ctx.host.querySelector('[data-approval]'), 'approval switches render');
+});
+
+test('approval centre lists requests and switches tabs', async () => {
+  const ctx = makeCtx(staffUser, 'staff');
+  await renderView('../assets/js/views/staff/approvals.js', ctx);
+  await wait(150);
+  const tabs = ctx.host.querySelectorAll('#approval-tabs [data-tab]');
+  assert.ok(tabs.length >= 4, 'pending, approved, rejected and all tabs exist');
+  const approved = Array.from(tabs).find((t) => t.dataset.tab === 'approved');
+  approved.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
+  await wait(150);
+  assert.ok(approved.classList.contains('is-active'), 'clicked tab becomes active');
 });

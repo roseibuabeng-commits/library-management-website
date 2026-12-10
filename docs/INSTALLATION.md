@@ -37,6 +37,17 @@ npm start
 `PORT=5000 npm start`) and blocks path traversal. Use `npm run dev` for the same
 server.
 
+### Tests
+
+```bash
+npm test               # 74 tests: data layer, features, governance, views
+npm run test:views     # DOM smoke tests only
+```
+
+The suite runs against the real IndexedDB backend with the demo seed, so the
+approval workflow, permissions, appointments and support tickets are exercised
+end-to-end without a Firebase project. Rules and functions are not emulated.
+
 ### Demo mode
 
 `assets/js/firebase-config.js` still contains placeholders, so the app runs on a
@@ -118,9 +129,9 @@ What each part does:
 | File | Purpose |
 | --- | --- |
 | `firestore.rules` | Role-based access for every collection (see [SECURITY.md](SECURITY.md)) |
-| `firestore.indexes.json` | Composite indexes used by notifications, activity, reservations, loans, books and digital resources |
+| `firestore.indexes.json` | Composite indexes used by notifications, activity, reservations, loans, books, digital resources, change requests, administrator appointments and support tickets |
 | `storage.rules` | Private PDFs (published only for students) and cover images |
-| `functions/index.js` | `createStaffAccount`, `updateStaffAccount`, `deleteStaffAccount`, `createStudentAccount`, `updateStudentAccount`, `createReservation`, `cancelReservation`, `resolveStudentLogin` |
+| `functions/index.js` | `createStaffAccount`, `updateStaffAccount`, `deleteStaffAccount`, `createStudentAccount`, `updateStudentAccount`, `createReservation`, `cancelReservation`, `resolveStudentLogin`, `updateStaffPermissions`, `appointAdministrator`, `reviewAdministratorAppointment`, `submitChangeRequest`, `reviewChangeRequest`, `createSupportTicket`, `updateSupportTicket` |
 
 All functions are deployed to **europe-west1**, matching `functionsRegion` in
 `assets/js/firebase-config.js`. If you change the region, change both.
@@ -156,9 +167,15 @@ by hand in the Firebase console — once.
    **Staff Management** and **Students** — those go through Cloud Functions, so
    no further console work is needed.
 
-4. Create the `settings/library` document once (or just open **System Settings**
-   and press **Save changes** as Super Admin) to store the school identity and
-   borrowing policy with real values.
+4. Create the `settings/library` document once (or just open **System Settings
+   → School information** and save it as Super Admin) to store the school
+   identity and borrowing policy with real values.
+5. Open **Settings → Approvals** to confirm which actions need approval. The
+   defaults gate every catalogue, shelf, classification, digital and settings
+   change; routine circulation is never gated.
+6. Add a second administrator from **Staff Management → Appointments** once the
+   second person has an account. Every appointment needs a *different*
+   administrator to approve it, so do not leave the school with only one.
 
 ---
 

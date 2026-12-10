@@ -14,6 +14,7 @@ import {
   listBooks, listAllCopies, filterBooks, bookCategoryOptions, bookSubjectOptions, archiveBook, restoreBook
 } from '../../services/books.js';
 import { listShelves } from '../../services/shelves.js';
+import { runProtectedChange } from '../../portal/approval.js';
 
 export const title = 'Books Collection';
 export const permission = 'books.view';
@@ -183,15 +184,21 @@ export async function render(container, ctx) {
           });
           if (!ok) return;
           try {
-            await archiveBook(bookId, user);
-            toast('Title archived.', 'success');
-            ctx.refresh();
+            const run = await runProtectedChange({
+              user, key: 'bookArchive', type: 'book.archive', targetId: bookId,
+              targetLabel: book.title, before: book, proposed: { status: 'archived' },
+              direct: () => archiveBook(bookId, user), successMessage: 'Title archived.'
+            });
+            if (run.status !== 'cancelled') ctx.refresh();
           } catch (err) { toast(err.message, 'error'); }
         } else if (action === 'restore') {
           try {
-            await restoreBook(bookId, user);
-            toast('Title restored to the active collection.', 'success');
-            ctx.refresh();
+            const run = await runProtectedChange({
+              user, key: 'bookArchive', type: 'book.restore', targetId: bookId,
+              targetLabel: book.title, before: book, proposed: { status: 'active' },
+              direct: () => restoreBook(bookId, user), successMessage: 'Title restored to the active collection.'
+            });
+            if (run.status !== 'cancelled') ctx.refresh();
           } catch (err) { toast(err.message, 'error'); }
         }
       }));

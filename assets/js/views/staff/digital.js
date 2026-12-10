@@ -5,14 +5,16 @@ import { icon } from '../../core/icons.js';
 import {
   openModal, confirmDialog, toast, validateForm, setButtonLoading, badge, emptyState
 } from '../../core/ui.js';
-import { escapeHtml as esc, debounce, formatBytes, formatDate, num } from '../../core/util.js';
+import { escapeHtml as esc, debounce, formatBytes, formatDate, num, now } from '../../core/util.js';
 import { can } from '../../core/permissions.js';
 import {
   listResources, filterResources, resourceFacets, createResource, updateResource,
   setPublished, deleteResource, openResource, DIGITAL_CATEGORIES
 } from '../../services/digital.js';
 import { getSettings, policyFromSettings } from '../../services/settings.js';
-import { isPdf } from '../../services/storage.js';
+import { isPdf, uploadPdf, deleteStoredFile } from '../../services/storage.js';
+import { runProtectedChange, askChangeReason } from '../../portal/approval.js';
+import { approvalNeeded, submitChange } from '../../services/approvals.js';
 
 export const title = 'Digital Library';
 export const permission = 'digital.view';
@@ -136,17 +138,25 @@ export async function render(container, ctx) {
       const resource = rows.find((r) => r.id === btn.dataset.toggle);
       setButtonLoading(e.currentTarget, true, 'Saving…');
       try {
-        await setPublished(resource.id, !resource.published, user);
-        toast(resource.published ? 'Resource unpublished and hidden from students.' : 'Resource published to the student portal.', 'success');
-        ctx.refresh();
+        const run = await runProtectedChange({
+          user, key: 'digital', type: 'digital.update', targetId: resource.id, targetLabel: resource.title,
+          before: resource, proposed: { patch: { published: !resource.published } },
+          direct: () => setPublished(resource.id, !resource.published, user),
+          successMessage: resource.published ? 'Resource unpublished and hidden from students.' : 'Resource published to the student portal.'
+        });
+        if (run.status !== 'cancelled') ctx.refresh();
       } catch (err) { toast(err.message, 'error'); setButtonLoading(e.currentTarget, false); }
     }));
     grid.querySelectorAll('[data-access]').forEach((btn) => btn.addEventListener('click', async () => {
       const resource = rows.find((r) => r.id === btn.dataset.access);
       try {
-        await updateResource(resource.id, { allowDownload: !resource.allowDownload }, user);
-        toast(resource.allowDownload ? 'Downloads disabled for this resource.' : 'Downloads enabled.', 'success');
-        ctx.refresh();
+        const run = await runProtectedChange({
+          user, key: 'digital', type: 'digital.update', targetId: resource.id, targetLabel: resource.title,
+          before: resource, proposed: { patch: { allowDownload: !resource.allowDownload } },
+          direct: () => updateResource(resource.id, { allowDownload: !resource.allowDownload }, user),
+          successMessage: resource.allowDownload ? 'Downloads disabled for this resource.' : 'Downloads enabled.'
+        });
+        if (run.status !== 'cancelled') ctx.refresh();
       } catch (err) { toast(err.message, 'error'); }
     }));
     grid.querySelectorAll('[data-delete]').forEach((btn) => btn.addEventListener('click', async () => {
@@ -157,8 +167,14 @@ export async function render(container, ctx) {
         confirmLabel: 'Delete resource', danger: true
       });
       if (!ok) return;
-      try { await deleteResource(resource.id, user); toast('Resource deleted.', 'success'); ctx.refresh(); }
-      catch (err) { toast(err.message, 'error'); }
+      try {
+        const run = await runProtectedChange({
+          user, key: 'digital', type: 'digital.delete', targetId: resource.id, targetLabel: resource.title,
+          before: resource, proposed: { delete: true },
+          direct: () => deleteResource(resource.id, user), successMessage: 'Resource deleted.'
+        });
+        if (run.status !== 'cancelled') ctx.refresh();
+      } catch (err) { toast(err.message, 'error'); }
     }));
   }
 
@@ -264,17 +280,43 @@ export async function render(container, ctx) {
           if (file && !isPdf(file)) { toast('Digital resources must be PDF files.', 'error'); return; }
           setButtonLoading(btn, true, isEdit ? 'Saving…' : 'Uploading…');
           try {
+            const patch = {
+              title: values.title, description: values.description, category: values.category,
+              subject: values.subject, published: Boolean(values.published), allowDownload: Boolean(values.allowDownload)
+            };
             if (isEdit) {
-              await updateResource(existing.id, {
-                title: values.title, description: values.description, category: values.category,
-                subject: values.subject, published: Boolean(values.published), allowDownload: Boolean(values.allowDownload)
-              }, user);
-              toast('Resource updated.', 'success');
+              const run = await runProtectedChange({
+                user, key: 'digital', type: 'digital.update', targetId: existing.id, targetLabel: values.title,
+                before: existing, proposed: { patch },
+                direct: () => updateResource(existing.id, patch, user), successMessage: 'Resource updated.'
+              });
+              if (run.status === 'cancelled') { setButtonLoading(btn, false); return; }
+            } else if (await approvalNeeded(user, 'digital')) {
+              // The PDF is uploaded first so the reviewer sees the real file; the
+              // catalogue record waits for approval in the Approval Centre.
+              const resourceId = `dig_${now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+              const uploaded = await uploadPdf(file, { maxMb: policy.digitalMaxFileSizeMb, resourceId });
+              const reason = await askChangeReason({ title: 'Upload digital resource', message: 'The PDF is stored; an administrator must approve publishing the record.' });
+              if (!reason) {
+                await deleteStoredFile(uploaded.storagePath).catch(() => {});
+                setButtonLoading(btn, false);
+                return;
+              }
+              await submitChange({
+                type: 'digital.create',
+                targetLabel: values.title,
+                proposed: {
+                  resource: {
+                    id: resourceId, ...patch, storagePath: uploaded.storagePath,
+                    fileName: uploaded.fileName, fileSize: uploaded.fileSize
+                  }
+                },
+                reason,
+                actor: user
+              });
+              toast('Digital resource submitted for approval.', 'info');
             } else {
-              await createResource({
-                title: values.title, description: values.description, category: values.category, subject: values.subject,
-                published: Boolean(values.published), allowDownload: Boolean(values.allowDownload), file
-              }, user);
+              await createResource({ ...patch, file }, user);
               toast('Resource uploaded.', 'success');
             }
             close();

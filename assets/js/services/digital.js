@@ -56,17 +56,42 @@ export async function createResource(input, actor) {
   const policy = policyFromSettings(settings);
   const id = `dig_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
   const uploaded = await uploadPdf(input.file, { maxMb: policy.digitalMaxFileSizeMb, resourceId: id });
-  const doc = {
+  return createResourceFromUpload({
     id,
     title,
-    description: String(input.description || '').trim(),
-    category: String(input.category || 'Study Guide'),
-    subject: String(input.subject || '').trim() || 'General Knowledge',
-    published: input.published !== false,
-    allowDownload: input.allowDownload !== undefined ? Boolean(input.allowDownload) : policy.digitalAllowDownloadDefault,
+    description: input.description,
+    category: input.category,
+    subject: input.subject,
+    published: input.published,
+    allowDownload: input.allowDownload,
     storagePath: uploaded.storagePath,
     fileName: uploaded.fileName,
     fileSize: uploaded.fileSize,
+    mime: 'application/pdf'
+  }, actor, { policy });
+}
+
+/**
+ * Create the catalogue record for a PDF that has already been uploaded. Used
+ * directly by managers and by the approval workflow after an administrator
+ * approves a staff submission.
+ */
+export async function createResourceFromUpload(meta, actor, { policy = null } = {}) {
+  const title = String(meta.title || '').trim();
+  if (title.length < 3) throw new Error('Enter a title for the resource.');
+  if (!meta.storagePath) throw new Error('The uploaded file could not be found.');
+  const id = meta.id || `dig_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+  const doc = {
+    id,
+    title,
+    description: String(meta.description || '').trim(),
+    category: String(meta.category || 'Study Guide'),
+    subject: String(meta.subject || '').trim() || 'General Knowledge',
+    published: meta.published !== false,
+    allowDownload: meta.allowDownload !== undefined ? Boolean(meta.allowDownload) : (policy ? policy.digitalAllowDownloadDefault : true),
+    storagePath: meta.storagePath,
+    fileName: meta.fileName || `${id}.pdf`,
+    fileSize: Number(meta.fileSize || 0),
     mime: 'application/pdf',
     uploadedBy: actor?.uid || null,
     uploadedByName: actor?.name || 'Library staff',
@@ -77,7 +102,7 @@ export async function createResource(input, actor) {
   await repo.create('digitalResources', doc, id);
   await logActivity({
     actor, action: 'digital.upload', entityType: 'digitalResource', entityId: id,
-    details: `Uploaded “${title}” (${(uploaded.fileSize / 1048576).toFixed(1)} MB)${doc.published ? '' : ' · draft'}`
+    details: `Added “${title}” (${(doc.fileSize / 1048576).toFixed(1)} MB)${doc.published ? '' : ' · draft'}`
   });
   if (doc.published) {
     try {

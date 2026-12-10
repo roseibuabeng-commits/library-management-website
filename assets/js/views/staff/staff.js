@@ -1,316 +1,587 @@
 /**
- * Staff management (Super Admin only) — accounts, roles, status and audit trail.
+ * Staff management — accounts, individual permissions, suspension, administrator
+ * appointments and the audit trail.
+ *
+ * Only an administrator reaches this page (`staff.manage`). Privileged writes
+ * are performed by Cloud Functions in Firebase mode; the browser only proposes
+ * them.
  */
+import { repo } from '../../core/db.js';
 import { icon } from '../../core/icons.js';
 import {
-  openModal, confirmDialog, toast, validateForm, setButtonLoading, roleBadge, avatar,
-  emptyState, selectOptions
+  badge, emptyState, openModal, confirmDialog, toast, setButtonLoading, paginate, paginationHtml,
+  avatar
 } from '../../core/ui.js';
+import { escapeHtml as esc, debounce, formatDate, formatDateTime, relativeTime, truncate } from '../../core/util.js';
 import {
-  escapeHtml as esc, downloadCsv, formatDate, isEmail, relativeTime
-} from '../../core/util.js';
-import { ROLES, ROLE_LABELS, ROLE_DESCRIPTIONS, STAFF_ROLES, PERMISSIONS } from '../../core/permissions.js';
-import { repo } from '../../core/db.js';
+  can, PERMISSION_CATALOG, PERMISSIONS, ROLE_LABELS, ROLE_DESCRIPTIONS, STAFF_ROLES
+} from '../../core/permissions.js';
 import {
-  createStaffAccount, updateStaffAccount, setStaffActive, deleteStaffAccount, suggestStaffId
+  createStaffAccount, updateStaffAccount, setStaffActive, deleteStaffAccount, suggestTempPassword, validatePassword
 } from '../../services/accounts.js';
+import {
+  updateStaffPermissions, suspendStaff, restoreStaffAccess, demoteAdministrator,
+  issuePasswordReset, listAppointments, appointmentCounts, reviewAppointment,
+  requestAppointment, listAdministrators, activeAdministratorCount
+} from '../../services/admin.js';
 import { listActivity, describeActivity } from '../../services/activity.js';
+import { downloadCsv } from '../../core/util.js';
 
 export const title = 'Staff Management';
 export const permission = 'staff.manage';
 
-const PERMISSION_ROWS = [
-  { key: 'books.manage', label: 'Manage book titles and copies' },
-  { key: 'shelves.manage', label: 'Manage shelves' },
-  { key: 'circulation.issue', label: 'Issue books' },
-  { key: 'circulation.return', label: 'Process returns' },
-  { key: 'reservations.manage', label: 'Manage reservations' },
-  { key: 'students.manage', label: 'Register and edit students' },
-  { key: 'digital.manage', label: 'Manage digital library' },
-  { key: 'reports.view', label: 'View reports and analytics' },
-  { key: 'notifications.send', label: 'Send announcements' },
-  { key: 'staff.manage', label: 'Manage staff accounts' },
-  { key: 'settings.view', label: 'View system settings' },
-  { key: 'settings.manage', label: 'Change library policy' }
-];
-
-function hasPermission(role, permission) {
-  const granted = PERMISSIONS[role] || [];
-  return granted.includes('*') || granted.includes(permission);
-}
-
 export async function render(container, ctx) {
   const user = ctx.user;
-  const [staff, logs] = await Promise.all([repo.list('staff', {}), listActivity({ limit: 60 })]);
-  staff.sort((a, b) => String(a.fullName).localeCompare(String(b.fullName)));
-  const activeStaff = staff.filter((s) => s.active !== false);
+  const [staff, appointments, admins, logs] = await Promise.all([
+    repo.list('staff', {}),
+    listAppointments({}),
+    listAdministrators(),
+    listActivity({ limit: 80 })
+  ]);
+  const appointmentStats = await appointmentCounts();
+  const state = { tab: ctx.query.get('tab') || 'accounts', q: '', page: 1, logQ: '' };
+
+  const suspended = staff.filter((s) => s.suspended === true);
+  const activeCount = staff.filter((s) => s.active !== false && s.suspended !== true).length;
 
   container.innerHTML = `
     <div class="page-header">
       <div>
         <h1>Staff management</h1>
-        <p>${activeStaff.length} active staff accounts. Roles determine what each person can do; every change is written to the audit log.</p>
+        <p>Accounts, roles, individual permissions and administrator appointments. Every change is audited.</p>
       </div>
       <div class="actions">
-        <button type="button" class="btn btn-secondary" id="export-logs">${icon('download')} Export audit log</button>
-        <button type="button" class="btn btn-primary" id="add-staff">${icon('shield')} Create staff account</button>
+        <button type="button" class="btn btn-primary" id="add-staff">${icon('plus')} Register staff</button>
       </div>
     </div>
 
-    <div class="alert alert-warn mb-3">
-      ${icon('lock')}
-      <div>Staff accounts are created through a privileged server-side operation so your own session is never interrupted. Passwords are held by Firebase Authentication — never in the database.</div>
-    </div>
-
-    <div class="card section">
-      <div class="card-header"><h2>Staff accounts</h2><span class="small muted">${staff.length} total</span></div>
-      <div class="card-body tight">
-        <div class="table-wrap">
-          <table class="table">
-            <thead><tr><th>Staff member</th><th>Staff ID</th><th>Role</th><th>Status</th><th>Last sign-in</th><th class="actions">Actions</th></tr></thead>
-            <tbody>
-              ${staff.map((member) => `
-                <tr>
-                  <td>
-                    <div class="cell-user">
-                      ${avatar(member.fullName, 'avatar-navy')}
-                      <div style="min-width:0">
-                        <span class="row-title">${esc(member.fullName)}${member.id === user.uid ? ' <span class="badge badge-teal no-dot">you</span>' : ''}</span>
-                        <span class="row-sub">${esc(member.email)}</span>
-                      </div>
-                    </div>
-                  </td>
-                  <td class="mono small">${esc(member.staffId || '—')}</td>
-                  <td>${roleBadge(member.role)}</td>
-                  <td>${member.active === false ? '<span class="badge">Deactivated</span>' : '<span class="badge badge-green">Active</span>'}</td>
-                  <td class="small muted">${member.lastLoginAt ? esc(relativeTime(member.lastLoginAt)) : 'Never'}</td>
-                  <td class="actions">
-                    <div class="row" style="justify-content:flex-end;gap:.25rem">
-                      <button type="button" class="btn-icon" data-edit="${esc(member.id)}" title="Edit account" aria-label="Edit ${esc(member.fullName)}">${icon('edit')}</button>
-                      <button type="button" class="btn-icon" data-toggle="${esc(member.id)}" title="${member.active === false ? 'Activate' : 'Deactivate'}" aria-label="${member.active === false ? 'Activate' : 'Deactivate'} ${esc(member.fullName)}" ${member.id === user.uid ? 'disabled' : ''}>${icon(member.active === false ? 'unlock' : 'lock')}</button>
-                      <button type="button" class="btn-icon" data-delete="${esc(member.id)}" title="Remove account" aria-label="Remove ${esc(member.fullName)}" ${member.id === user.uid ? 'disabled' : ''}>${icon('trash')}</button>
-                    </div>
-                  </td>
-                </tr>`).join('')}
-            </tbody>
-          </table>
-        </div>
-      </div>
-    </div>
-
-    <div class="card section">
-      <div class="card-header">
-        <div><h2>Permission matrix</h2><div class="small muted">What each role can do. Enforced by Firestore Security Rules as well as the interface.</div></div>
-      </div>
-      <div class="card-body tight">
-        <div class="table-wrap">
-          <table class="table table-compact">
-            <thead>
-              <tr><th>Capability</th>${STAFF_ROLES.map((role) => `<th class="center">${esc(ROLE_LABELS[role])}</th>`).join('')}</tr>
-            </thead>
-            <tbody>
-              ${PERMISSION_ROWS.map((row) => `
-                <tr>
-                  <td>${esc(row.label)}</td>
-                  ${STAFF_ROLES.map((role) => `<td class="center">${hasPermission(role, row.key) ? icon('check', { size: 16, cls: 'text-green' }) : '<span class="muted">—</span>'}</td>`).join('')}
-                </tr>`).join('')}
-            </tbody>
-          </table>
-        </div>
-      </div>
+    <div class="stat-grid mb-3">
+      <div class="stat"><span class="stat-icon">${icon('users')}</span><div class="stat-meta"><div class="stat-label">Staff accounts</div><div class="stat-value">${staff.length}</div><div class="stat-sub">${activeCount} active</div></div></div>
+      <div class="stat is-navy"><span class="stat-icon">${icon('shield')}</span><div class="stat-meta"><div class="stat-label">Administrators</div><div class="stat-value">${admins.length}</div><div class="stat-sub">${await activeAdministratorCount()} active</div></div></div>
+      <div class="stat is-amber"><span class="stat-icon">${icon('user')}</span><div class="stat-meta"><div class="stat-label">Pending appointments</div><div class="stat-value">${appointmentStats.pending}</div><div class="stat-sub">awaiting approval</div></div></div>
+      <div class="stat is-red"><span class="stat-icon">${icon('lock')}</span><div class="stat-meta"><div class="stat-label">Suspended</div><div class="stat-value">${suspended.length}</div><div class="stat-sub">access blocked</div></div></div>
     </div>
 
     <div class="card">
       <div class="card-header">
-        <div><h2>Recent administrative activity</h2><div class="small muted">Audit trail of staff actions in the library system.</div></div>
-        <a href="#/reports" class="small">Full reports</a>
+        <div class="tabs" style="border:0;margin:-.4rem 0" id="staff-tabs">
+          <button type="button" class="tab ${state.tab === 'accounts' ? 'is-active' : ''}" data-tab="accounts">Staff accounts</button>
+          <button type="button" class="tab ${state.tab === 'appointments' ? 'is-active' : ''}" data-tab="appointments">Administrator appointments <span class="count">${appointmentStats.pending || ''}</span></button>
+          <button type="button" class="tab ${state.tab === 'audit' ? 'is-active' : ''}" data-tab="audit">Activity &amp; audit</button>
+        </div>
+        <div class="row" style="gap:.4rem">
+          <div class="search-input" style="min-width:210px">${icon('search')}
+            <input class="input input-sm" id="staff-search" type="search" placeholder="Search staff…" aria-label="Search staff">
+          </div>
+        </div>
       </div>
-      <div class="card-body" style="max-height:420px;overflow:auto">
-        ${logs.length ? logs.map((log) => `
-          <div class="activity-item">
-            <span class="dot"></span>
-            <div class="a-text">
-              <strong>${esc(describeActivity(log.action))}</strong>
-              <div>${esc(log.details || '')}</div>
-              <div class="xs muted">${esc(log.actorName)} · ${esc(ROLE_LABELS[log.actorRole] || log.actorRole)} · ${esc(formatDate(log.createdAt))}</div>
-            </div>
-          </div>`).join('') : emptyState({ iconName: 'activity', title: 'No activity recorded', message: 'Administrative actions will be logged here.' })}
-      </div>
+      <div class="card-body" id="staff-panel"></div>
     </div>
   `;
 
-  function openCreateStaff() {
-    const suggestedId = suggestStaffId(staff);
-    openModal({
-      title: 'Create a staff account',
-      subtitle: 'The account is created by the server so your session stays active.',
+  const panel = container.querySelector('#staff-panel');
+
+  function renderPanel() {
+    if (state.tab === 'accounts') renderAccounts();
+    else if (state.tab === 'appointments') renderAppointments();
+    else renderAudit();
+  }
+
+  /* ------------------------------------------------------------- accounts */
+  function renderAccounts() {
+    const q = state.q.trim().toLowerCase();
+    const rows = staff.filter((member) => !q || [member.fullName, member.email, member.staffId, member.role]
+      .join(' ').toLowerCase().includes(q));
+    const pageData = paginate(rows, state.page, 10);
+
+    if (!rows.length) {
+      panel.innerHTML = emptyState({ iconName: 'users', title: 'No staff match', message: 'Try a different search.' });
+      return;
+    }
+
+    panel.innerHTML = `
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>Staff member</th><th>Role</th><th>Status</th><th>Permissions</th><th>Last sign-in</th><th class="actions">Actions</th></tr></thead>
+          <tbody>
+            ${pageData.items.map((member) => {
+              const isSelf = member.id === user.uid;
+              const overrides = member.permissionOverrides || {};
+              const overrideCount = Object.values(overrides).filter(Boolean).length + Object.values(overrides).filter((v) => v === false).length;
+              const statusBadge = member.suspended
+                ? badge('Suspended', 'red')
+                : member.active === false ? badge('Inactive', 'default') : badge('Active', 'green');
+              return `<tr>
+                <td>
+                  <div class="cell-user">
+                    ${avatar(member.fullName, 'sm')}
+                    <div>
+                      <span class="row-title">${esc(member.fullName)}${isSelf ? ' <span class="xs muted">(you)</span>' : ''}</span>
+                      <span class="row-sub">${esc(member.staffId || '')} · ${esc(member.email)}</span>
+                    </div>
+                  </div>
+                </td>
+                <td>${badge(ROLE_LABELS[member.role] || member.role, member.role === 'super_admin' ? 'navy' : member.role === 'librarian' ? 'blue' : 'teal')}</td>
+                <td>${statusBadge}${member.suspended && member.suspendedReason ? `<div class="row-sub" title="${esc(member.suspendedReason)}">${esc(truncate(member.suspendedReason, 28))}</div>` : ''}</td>
+                <td class="small">${member.role === 'super_admin' ? 'All permissions' : `${overrideCount ? `${overrideCount} override${overrideCount === 1 ? '' : 's'}` : 'Role defaults'}`}</td>
+                <td class="small">${member.lastLoginAt ? esc(relativeTime(member.lastLoginAt)) : '<span class="muted">Never</span>'}</td>
+                <td class="actions">
+                  <div class="row" style="justify-content:flex-end;gap:.25rem">
+                    <button type="button" class="btn-icon" data-edit="${esc(member.id)}" title="Edit details" aria-label="Edit ${esc(member.fullName)}">${icon('edit')}</button>
+                    ${member.role !== 'super_admin' ? `<button type="button" class="btn-icon" data-perms="${esc(member.id)}" title="Permissions" aria-label="Permissions for ${esc(member.fullName)}">${icon('key')}</button>` : ''}
+                    ${member.role !== 'super_admin' ? `<button type="button" class="btn-icon" data-appoint="${esc(member.id)}" title="Nominate as administrator" aria-label="Nominate ${esc(member.fullName)} as administrator">${icon('shield')}</button>` : ''}
+                    ${!isSelf ? `<button type="button" class="btn-icon" data-reset="${esc(member.id)}" title="Reset access" aria-label="Reset access for ${esc(member.fullName)}">${icon('lock')}</button>` : ''}
+                    ${!isSelf ? (member.suspended
+                      ? `<button type="button" class="btn-icon" data-restore="${esc(member.id)}" title="Restore access" aria-label="Restore ${esc(member.fullName)}">${icon('unlock')}</button>`
+                      : `<button type="button" class="btn-icon" data-suspend="${esc(member.id)}" title="Suspend account" aria-label="Suspend ${esc(member.fullName)}">${icon('lock')}</button>`) : ''}
+                    ${!isSelf && member.role === 'super_admin' ? `<button type="button" class="btn-icon" data-demote="${esc(member.id)}" title="Remove administrator access" aria-label="Demote ${esc(member.fullName)}">${icon('xCircle')}</button>` : ''}
+                    ${!isSelf ? `<button type="button" class="btn-icon" data-delete="${esc(member.id)}" title="Delete account" aria-label="Delete ${esc(member.fullName)}">${icon('trash')}</button>` : ''}
+                  </div>
+                </td>
+              </tr>`;
+            }).join('')}
+          </tbody>
+        </table>
+      </div>
+      ${paginationHtml(pageData)}`;
+
+    panel.querySelectorAll('[data-page]').forEach((btn) => btn.addEventListener('click', () => {
+      state.page = Number(btn.dataset.page);
+      renderAccounts();
+    }));
+    panel.querySelectorAll('[data-edit]').forEach((btn) => btn.addEventListener('click', () => openStaffForm(staff.find((s) => s.id === btn.dataset.edit))));
+    panel.querySelectorAll('[data-perms]').forEach((btn) => btn.addEventListener('click', () => openPermissions(staff.find((s) => s.id === btn.dataset.perms))));
+    panel.querySelectorAll('[data-appoint]').forEach((btn) => btn.addEventListener('click', () => nominate(staff.find((s) => s.id === btn.dataset.appoint))));
+    panel.querySelectorAll('[data-reset]').forEach((btn) => btn.addEventListener('click', () => resetAccess(staff.find((s) => s.id === btn.dataset.reset))));
+    panel.querySelectorAll('[data-suspend]').forEach((btn) => btn.addEventListener('click', () => suspend(staff.find((s) => s.id === btn.dataset.suspend))));
+    panel.querySelectorAll('[data-restore]').forEach((btn) => btn.addEventListener('click', () => restore(staff.find((s) => s.id === btn.dataset.restore))));
+    panel.querySelectorAll('[data-demote]').forEach((btn) => btn.addEventListener('click', () => demote(staff.find((s) => s.id === btn.dataset.demote))));
+    panel.querySelectorAll('[data-delete]').forEach((btn) => btn.addEventListener('click', () => remove(staff.find((s) => s.id === btn.dataset.delete))));
+  }
+
+  /* --------------------------------------------------------- appointments */
+  function renderAppointments() {
+    const adminRows = admins.map((admin) => `
+      <tr>
+        <td><div class="cell-user">${avatar(admin.fullName, 'sm')}<div><span class="row-title">${esc(admin.fullName)}</span><span class="row-sub">${esc(admin.staffId || '')} · ${esc(admin.email)}</span></div></div></td>
+        <td>${badge('Administrator', 'navy')}</td>
+        <td class="small">${admin.promotedAt ? esc(formatDate(admin.promotedAt)) : 'Original administrator'}</td>
+        <td>${admin.id === user.uid ? '<span class="small muted">Current session</span>' : badge(admin.active === false ? 'Inactive' : 'Active', admin.active === false ? 'default' : 'green')}</td>
+      </tr>`).join('');
+
+    panel.innerHTML = `
+      <div class="card card-flat mb-3">
+        <div class="card-header"><h2>Administrators</h2><span class="small muted">${admins.length} account${admins.length === 1 ? '' : 's'}</span></div>
+        <div class="table-wrap">
+          <table class="table table-compact">
+            <thead><tr><th>Administrator</th><th>Role</th><th>Appointed</th><th>Status</th></tr></thead>
+            <tbody>${adminRows || '<tr><td colspan="4" class="small muted">No administrators found.</td></tr>'}</tbody>
+          </table>
+        </div>
+      </div>
+
+      <div class="card card-flat">
+        <div class="card-header"><h2>Appointment requests</h2><span class="small muted">A different administrator must approve each appointment.</span></div>
+        ${appointments.length ? `<div class="table-wrap">
+          <table class="table">
+            <thead><tr><th>Staff member</th><th>Nominated by</th><th>Reason</th><th>Status</th><th class="actions">Decision</th></tr></thead>
+            <tbody>${appointments.map((apt) => {
+              const tone = { pending: 'amber', approved: 'green', rejected: 'red' }[apt.status] || 'default';
+              const canDecide = apt.status === 'pending' && apt.staffUid !== user.uid;
+              return `<tr>
+                <td><span class="row-title">${esc(apt.staffName)}</span><span class="row-sub">${esc(apt.staffEmail || '')}</span></td>
+                <td class="small">${esc(apt.requestedByName)}<br><span class="row-sub">${esc(relativeTime(apt.createdAt))}</span></td>
+                <td class="small">${esc(truncate(apt.reason, 60))}</td>
+                <td>${badge(apt.status, tone)}${apt.reviewedByName ? `<div class="row-sub">${esc(apt.reviewedByName)} · ${esc(formatDate(apt.reviewedAt))}</div>` : ''}</td>
+                <td class="actions">
+                  ${canDecide ? `<div class="row" style="justify-content:flex-end;gap:.3rem">
+                    <button type="button" class="btn btn-secondary btn-sm" data-apt-reject="${esc(apt.id)}">Reject</button>
+                    <button type="button" class="btn btn-primary btn-sm" data-apt-approve="${esc(apt.id)}">Approve</button>
+                  </div>` : '<span class="small muted">—</span>'}
+                </td>
+              </tr>`;
+            }).join('')}</tbody>
+          </table>
+        </div>` : emptyState({ iconName: 'shield', title: 'No appointment requests', message: 'Nominate a staff member from the accounts tab to add another administrator.' })}
+      </div>`;
+
+    panel.querySelectorAll('[data-apt-approve]').forEach((btn) => btn.addEventListener('click', () => decideAppointment(btn.dataset.aptApprove, 'approve')));
+    panel.querySelectorAll('[data-apt-reject]').forEach((btn) => btn.addEventListener('click', () => decideAppointment(btn.dataset.aptReject, 'reject')));
+  }
+
+  function decideAppointment(id, decision) {
+    const modal = openModal({
+      title: decision === 'approve' ? 'Approve administrator appointment' : 'Reject administrator appointment',
       body: `
-        <form id="staff-form" novalidate>
-          <div class="form-grid">
-            <div class="field span-2">
-              <label for="sf-name">Full name <span class="text-red">*</span></label>
-              <input class="input" id="sf-name" name="fullName" required maxlength="100">
-            </div>
-            <div class="field">
-              <label for="sf-email">School email <span class="text-red">*</span></label>
-              <input class="input" id="sf-email" name="email" type="email" required maxlength="120" placeholder="name@tss.edu.gh">
-            </div>
-            <div class="field">
-              <label for="sf-phone">Phone (optional)</label>
-              <input class="input" id="sf-phone" name="phone" maxlength="30" placeholder="+233 …">
-            </div>
-            <div class="field">
-              <label for="sf-staffid">Staff ID</label>
-              <input class="input mono" id="sf-staffid" name="staffId" value="${esc(suggestedId)}" maxlength="20">
-            </div>
-            <div class="field">
-              <label for="sf-role">Role <span class="text-red">*</span></label>
-              <select class="select" id="sf-role" name="role" required>
-                ${selectOptions(STAFF_ROLES.map((role) => ({ value: role, label: ROLE_LABELS[role] })), 'library_staff', { placeholder: '' })}
-              </select>
-              <span class="hint" id="role-hint">${esc(ROLE_DESCRIPTIONS.library_staff)}</span>
-            </div>
-            <div class="field span-2">
-              <label for="sf-password">Temporary password <span class="text-red">*</span></label>
-              <input class="input" id="sf-password" name="password" type="text" required minlength="8" placeholder="At least 8 characters with letters and numbers">
-              <span class="hint">Share this with the staff member in person. They can change it after signing in.</span>
-            </div>
-          </div>
-          <div class="alert alert-info">${icon('info')}<div>Super Admin grants full control including library policy and staff accounts. Librarian manages the collection and circulation. Library Staff is limited to circulation.</div></div>
-        </form>`,
-      footer: `<button type="button" class="btn btn-secondary" data-cancel>Cancel</button>
-        <button type="button" class="btn btn-primary" data-save>${icon('shield')} Create account</button>`,
-      onMount: ({ root, close }) => {
-        const form = root.querySelector('#staff-form');
-        const roleSelect = form.elements.role;
-        roleSelect.addEventListener('change', () => {
-          root.querySelector('#role-hint').textContent = ROLE_DESCRIPTIONS[roleSelect.value] || '';
-        });
-        root.querySelector('[data-cancel]').addEventListener('click', close);
-        root.querySelector('[data-save]').addEventListener('click', async (e) => {
-          const btn = e.currentTarget;
-          const { valid, values } = validateForm(form, {
-            fullName: { required: true, min: 3, label: 'Full name' },
-            email: { required: true, validate: (v) => (isEmail(v) ? '' : 'Enter a valid email address.'), label: 'Email' },
-            role: { required: true, label: 'Role' },
-            password: { required: true, min: 8, label: 'Password' }
-          });
-          if (!valid) return;
-          setButtonLoading(btn, true, 'Creating…');
-          try {
-            await createStaffAccount({
-              fullName: values.fullName, email: values.email, phone: values.phone,
-              role: values.role, staffId: values.staffId, password: values.password
-            }, user);
-            close();
-            toast('Staff account created.', 'success');
-            ctx.refresh();
-          } catch (err) {
-            toast(err.message, 'error');
-            setButtonLoading(btn, false);
-          }
-        });
+        <p class="small">${decision === 'approve'
+          ? 'The staff member immediately receives full administrator privileges. The decision is recorded with your name and the time.'
+          : 'The nomination is closed. The staff member keeps their current role.'}</p>
+        <div class="field">
+          <label for="apt-comment">Comment${decision === 'reject' ? ' (required)' : ''}</label>
+          <textarea class="textarea" id="apt-comment" rows="3" placeholder="Note for the record."></textarea>
+        </div>`,
+      footer: `<button type="button" class="btn btn-secondary" data-close>Cancel</button>
+        <button type="button" class="btn ${decision === 'approve' ? 'btn-primary' : 'btn-danger'}" id="apt-confirm">${decision === 'approve' ? 'Approve appointment' : 'Reject appointment'}</button>`
+    });
+    modal.root.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', modal.close));
+    modal.root.querySelector('#apt-confirm').addEventListener('click', async (e) => {
+      const comment = modal.root.querySelector('#apt-comment').value.trim();
+      if (decision === 'reject' && comment.length < 4) {
+        toast('Give a reason for the rejection.', 'warn');
+        return;
+      }
+      const button = e.currentTarget;
+      setButtonLoading(button, true, 'Saving…');
+      try {
+        await reviewAppointment(id, decision, comment, user);
+        modal.close();
+        toast(decision === 'approve' ? 'Administrator appointed. They must sign in again to see the new tools.' : 'Appointment rejected.', 'success');
+        ctx.refresh();
+      } catch (err) {
+        toast(err.message, 'error');
+        setButtonLoading(button, false);
       }
     });
   }
 
-  function openEditStaff(member) {
-    openModal({
-      title: 'Edit staff account',
-      subtitle: member.email,
+  /* ---------------------------------------------------------------- audit */
+  function renderAudit() {
+    const q = state.logQ.trim().toLowerCase();
+    const rows = logs.filter((log) => !q || [log.actorName, log.action, log.details, log.result]
+      .join(' ').toLowerCase().includes(q));
+    panel.innerHTML = `
+      <div class="row-between mb-2" style="gap:.5rem;flex-wrap:wrap">
+        <span class="small muted">${rows.length} recorded ${rows.length === 1 ? 'entry' : 'entries'} · newest first · append-only</span>
+        <button type="button" class="btn btn-secondary btn-sm" id="export-audit">${icon('download')} Export CSV</button>
+      </div>
+      ${rows.length ? `<div class="table-wrap"><table class="table table-compact">
+        <thead><tr><th>When</th><th>Who</th><th>Action</th><th>Details</th><th>Result</th></tr></thead>
+        <tbody>${rows.map((log) => `<tr>
+          <td class="small nowrap">${esc(formatDateTime(log.createdAt))}<br><span class="row-sub">${esc(relativeTime(log.createdAt))}</span></td>
+          <td class="small"><span class="row-title">${esc(log.actorName)}</span><span class="row-sub">${esc(ROLE_LABELS[log.actorRole] || log.actorRole)}</span></td>
+          <td class="small">${esc(describeActivity(log.action))}</td>
+          <td class="small">${esc(truncate(log.details || '', 70))}${log.requestId ? `<br><span class="row-sub mono">${esc(log.requestId)}</span>` : ''}</td>
+          <td>${badge(log.result || 'success', log.result === 'pending' ? 'amber' : log.result === 'error' ? 'red' : 'green')}</td>
+        </tr>`).join('')}</tbody>
+      </table></div>` : emptyState({ iconName: 'activity', title: 'No activity recorded yet' })}
+    `;
+    panel.querySelector('#export-audit').addEventListener('click', () => {
+      downloadCsv(rows.map((log) => ({
+        time: formatDateTime(log.createdAt),
+        user: log.actorName,
+        role: log.actorRole,
+        action: log.action,
+        details: log.details,
+        result: log.result || 'success',
+        record: log.entityId || '',
+        requestId: log.requestId || ''
+      })), `tss-audit-${new Date().toISOString().slice(0, 10)}.csv`, [
+        { key: 'time', label: 'Time' }, { key: 'user', label: 'User' }, { key: 'role', label: 'Role' },
+        { key: 'action', label: 'Action' }, { key: 'details', label: 'Details' }, { key: 'result', label: 'Result' },
+        { key: 'record', label: 'Record' }, { key: 'requestId', label: 'Request ID' }
+      ]);
+      toast('Audit log exported.', 'success');
+    });
+  }
+
+  /* --------------------------------------------------------------- forms */
+  function openStaffForm(member) {
+    const editing = Boolean(member);
+    const modal = openModal({
+      title: editing ? 'Edit staff account' : 'Register a staff member',
+      subtitle: editing ? member.email : 'The account is created securely; the password is never stored in the database.',
+      size: 'lg',
       body: `
-        <form id="edit-staff" novalidate>
-          <div class="form-grid">
-            <div class="field span-2">
-              <label for="es-name">Full name</label>
-              <input class="input" id="es-name" name="fullName" value="${esc(member.fullName)}" required>
-            </div>
-            <div class="field">
-              <label for="es-email">School email</label>
-              <input class="input" id="es-email" name="email" type="email" value="${esc(member.email)}" required>
-            </div>
-            <div class="field">
-              <label for="es-phone">Phone</label>
-              <input class="input" id="es-phone" name="phone" value="${esc(member.phone || '')}">
-            </div>
-            <div class="field">
-              <label for="es-staffid">Staff ID</label>
-              <input class="input mono" id="es-staffid" name="staffId" value="${esc(member.staffId || '')}">
-            </div>
-            <div class="field">
-              <label for="es-role">Role</label>
-              <select class="select" id="es-role" name="role" ${member.id === user.uid ? 'disabled' : ''}>
-                ${selectOptions(STAFF_ROLES.map((role) => ({ value: role, label: ROLE_LABELS[role] })), member.role, { placeholder: '' })}
-              </select>
-              ${member.id === user.uid ? '<span class="hint">You cannot change your own role.</span>' : ''}
-            </div>
+        <div data-error-slot hidden></div>
+        <div class="form-grid">
+          <div class="field"><label for="s-name">Full name *</label><input class="input" id="s-name" maxlength="100" value="${esc(member?.fullName || '')}" placeholder="e.g. Ms. Yaa Mensah"></div>
+          <div class="field"><label for="s-email">School email *</label><input class="input" id="s-email" type="email" maxlength="120" value="${esc(member?.email || '')}" placeholder="name@tss.edu.gh"></div>
+          <div class="field"><label for="s-staffid">Staff ID</label><input class="input mono" id="s-staffid" maxlength="20" value="${esc(member?.staffId || '')}" placeholder="Generated automatically"></div>
+          <div class="field"><label for="s-phone">Phone</label><input class="input" id="s-phone" type="tel" maxlength="30" value="${esc(member?.phone || '')}" placeholder="+233 …"></div>
+          <div class="field"><label for="s-role">Role *</label>
+            <select class="select" id="s-role">
+              ${STAFF_ROLES.map((role) => `<option value="${role}" ${member?.role === role ? 'selected' : ''}>${esc(ROLE_LABELS[role])}</option>`).join('')}
+            </select>
+            <span class="hint" id="role-hint">${esc(ROLE_DESCRIPTIONS[member?.role || 'library_staff'])}</span>
           </div>
-        </form>`,
-      footer: `<button type="button" class="btn btn-secondary" data-cancel>Cancel</button>
-        <button type="button" class="btn btn-primary" data-save>${icon('save')} Save changes</button>`,
-      onMount: ({ root, close }) => {
-        const form = root.querySelector('#edit-staff');
-        root.querySelector('[data-cancel]').addEventListener('click', close);
-        root.querySelector('[data-save]').addEventListener('click', async (e) => {
-          const btn = e.currentTarget;
-          const { valid, values } = validateForm(form, {
-            fullName: { required: true, min: 3, label: 'Full name' },
-            email: { required: true, validate: (v) => (isEmail(v) ? '' : 'Enter a valid email address.'), label: 'Email' }
-          });
-          if (!valid) return;
-          setButtonLoading(btn, true, 'Saving…');
-          try {
-            const patch = {
-              fullName: values.fullName, email: values.email, phone: values.phone, staffId: values.staffId
-            };
-            if (member.id !== user.uid) patch.role = values.role;
-            await updateStaffAccount(member.id, patch, user);
-            close();
-            toast('Staff account updated.', 'success');
-            ctx.refresh();
-          } catch (err) {
-            toast(err.message, 'error');
-            setButtonLoading(btn, false);
-          }
-        });
+          ${editing ? '' : `<div class="field"><label for="s-password">Temporary password *</label>
+            <div class="row" style="gap:.35rem">
+              <input class="input mono grow" id="s-password" value="${esc(suggestTempPassword())}">
+              <button type="button" class="btn btn-secondary btn-sm" id="regen-password">New</button>
+            </div>
+            <span class="hint">Give this to the staff member; they should change it after signing in.</span></div>`}
+        </div>`,
+      footer: `<button type="button" class="btn btn-secondary" data-close>Cancel</button>
+        <button type="button" class="btn btn-primary" id="save-staff">${editing ? 'Save changes' : 'Create account'}</button>`
+    });
+    modal.root.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', modal.close));
+    modal.root.querySelector('#s-role').addEventListener('change', (e) => {
+      modal.root.querySelector('#role-hint').textContent = ROLE_DESCRIPTIONS[e.target.value] || '';
+    });
+    modal.root.querySelector('#regen-password')?.addEventListener('click', () => {
+      modal.root.querySelector('#s-password').value = suggestTempPassword();
+    });
+    modal.root.querySelector('#save-staff').addEventListener('click', async (e) => {
+      const button = e.currentTarget;
+      const slot = modal.root.querySelector('[data-error-slot]');
+      const fail = (message) => {
+        slot.hidden = false;
+        slot.innerHTML = `<div class="alert alert-error">${icon('alert')}<div>${esc(message)}</div></div>`;
+      };
+      const data = {
+        fullName: modal.root.querySelector('#s-name').value.trim(),
+        email: modal.root.querySelector('#s-email').value.trim(),
+        staffId: modal.root.querySelector('#s-staffid').value.trim(),
+        phone: modal.root.querySelector('#s-phone').value.trim(),
+        role: modal.root.querySelector('#s-role').value
+      };
+      if (data.fullName.length < 3) { fail('Enter the staff member’s full name.'); return; }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(data.email)) { fail('Enter a valid school email address.'); return; }
+      setButtonLoading(button, true, editing ? 'Saving…' : 'Creating…');
+      try {
+        if (editing) {
+          await updateStaffAccount(member.id, { fullName: data.fullName, email: data.email, phone: data.phone, role: data.role }, user);
+          toast('Staff account updated.', 'success');
+        } else {
+          const password = modal.root.querySelector('#s-password').value;
+          validatePassword(password);
+          await createStaffAccount({ ...data, password }, user);
+          toast('Staff account created. Share the temporary password securely.', 'success');
+        }
+        modal.close();
+        ctx.refresh();
+      } catch (err) {
+        fail(err.message);
+        setButtonLoading(button, false);
       }
     });
   }
 
-  container.querySelector('#add-staff').addEventListener('click', openCreateStaff);
-  container.querySelectorAll('[data-edit]').forEach((btn) => btn.addEventListener('click', () => {
-    openEditStaff(staff.find((s) => s.id === btn.dataset.edit));
-  }));
-  container.querySelectorAll('[data-toggle]').forEach((btn) => btn.addEventListener('click', async () => {
-    const member = staff.find((s) => s.id === btn.dataset.toggle);
-    const activating = member.active === false;
-    const ok = await confirmDialog({
-      title: activating ? 'Activate this account?' : 'Deactivate this account?',
-      message: activating ? `${member.fullName} will be able to sign in again.` : `${member.fullName} will be signed out and cannot sign in until reactivated.`,
-      confirmLabel: activating ? 'Activate' : 'Deactivate', danger: !activating
+  function openPermissions(member) {
+    const defaults = new Set(PERMISSIONS[member.role] || []);
+    const overrides = member.permissionOverrides || {};
+    const effective = (key) => (Object.prototype.hasOwnProperty.call(overrides, key)
+      ? overrides[key] === true
+      : defaults.has(key));
+
+    const groups = [...new Set(PERMISSION_CATALOG.map((p) => p.group))];
+    const modal = openModal({
+      title: `Permissions · ${member.fullName}`,
+      subtitle: `${ROLE_LABELS[member.role]} · changes apply the next time they sign in`,
+      size: 'lg',
+      body: `
+        <div class="alert alert-warn">${icon('shield')}<div>Permissions control what this staff member can do. Governance permissions (approvals, appointments, settings) are high risk — grant them deliberately.</div></div>
+        <div class="stack" id="perm-groups">
+          ${groups.map((group) => `
+            <div>
+              <h3 class="fieldset-title" style="margin-top:.6rem">${esc(group)}</h3>
+              ${PERMISSION_CATALOG.filter((p) => p.group === group).map((entry) => `
+                <label class="checkbox" style="align-items:flex-start;margin-bottom:.45rem">
+                  <input type="checkbox" data-perm="${esc(entry.key)}" ${effective(entry.key) ? 'checked' : ''} ${entry.risky ? 'data-risky="1"' : ''}>
+                  <span>
+                    <span class="strong" style="font-size:.83rem">${esc(entry.label)}${entry.risky ? ' <span class="badge badge-red no-dot" style="margin-left:.25rem">high risk</span>' : ''}</span>
+                    <span class="row-sub">${esc(entry.description)}</span>
+                  </span>
+                </label>`).join('')}
+            </div>`).join('')}
+        </div>
+        <div class="row-between mt-2">
+          <button type="button" class="btn btn-ghost btn-sm" id="perm-reset">Reset to role defaults</button>
+          <span class="small muted" id="perm-count"></span>
+        </div>`,
+      footer: `<button type="button" class="btn btn-secondary" data-close>Cancel</button>
+        <button type="button" class="btn btn-primary" id="perm-save">Save permissions</button>`
     });
-    if (!ok) return;
-    try { await setStaffActive(member.id, activating, user); toast('Account status updated.', 'success'); ctx.refresh(); }
-    catch (err) { toast(err.message, 'error'); }
-  }));
-  container.querySelectorAll('[data-delete]').forEach((btn) => btn.addEventListener('click', async () => {
-    const member = staff.find((s) => s.id === btn.dataset.delete);
-    const ok = await confirmDialog({
-      title: 'Remove this staff account?',
-      message: `${member.fullName} (${member.email}) will lose access permanently. Their circulation history is kept for audit.`,
-      confirmLabel: 'Remove account', danger: true,
-      details: 'Deactivating is usually safer than removing an account.'
+    modal.root.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', modal.close));
+
+    const boxes = Array.from(modal.root.querySelectorAll('[data-perm]'));
+    const counter = modal.root.querySelector('#perm-count');
+    const updateCount = () => {
+      const granted = boxes.filter((b) => b.checked).length;
+      counter.textContent = `${granted} of ${boxes.length} permissions granted`;
+    };
+    boxes.forEach((box) => box.addEventListener('change', updateCount));
+    updateCount();
+
+    modal.root.querySelector('#perm-reset').addEventListener('click', () => {
+      boxes.forEach((box) => { box.checked = defaults.has(box.dataset.perm); });
+      updateCount();
     });
-    if (!ok) return;
-    try { await deleteStaffAccount(member.id, user); toast('Staff account removed.', 'success'); ctx.refresh(); }
-    catch (err) { toast(err.message, 'error'); }
-  }));
-  container.querySelector('#export-logs').addEventListener('click', () => {
-    if (!logs.length) { toast('No audit entries to export.', 'warn'); return; }
-    downloadCsv(logs.map((l) => ({
-      When: formatDate(l.createdAt), Actor: l.actorName, Role: ROLE_LABELS[l.actorRole] || l.actorRole,
-      Action: describeActivity(l.action), Entity: l.entityType, EntityId: l.entityId, Details: l.details
-    })), `tss-audit-${new Date().toISOString().slice(0, 10)}.csv`);
-    toast('Audit log exported.', 'success');
+
+    modal.root.querySelector('#perm-save').addEventListener('click', async (e) => {
+      const button = e.currentTarget;
+      const map = {};
+      for (const box of boxes) {
+        const key = box.dataset.perm;
+        const roleDefault = defaults.has(key);
+        if (box.checked !== roleDefault) map[key] = box.checked;
+      }
+      setButtonLoading(button, true, 'Saving…');
+      try {
+        await updateStaffPermissions(member.id, map, user);
+        modal.close();
+        toast(`Permissions saved for ${member.fullName}.`, 'success');
+        ctx.refresh();
+      } catch (err) {
+        toast(err.message, 'error');
+        setButtonLoading(button, false);
+      }
+    });
+  }
+
+  function nominate(member) {
+    const modal = openModal({
+      title: `Nominate ${member.fullName} as administrator`,
+      subtitle: 'Another administrator must approve the appointment.',
+      body: `
+        <div class="alert alert-info">${icon('info')}<div>Administrators can approve change requests, manage staff, appoint other administrators and change library settings. You cannot approve your own nomination.</div></div>
+        <div class="field"><label for="nom-reason">Reason *</label>
+          <textarea class="textarea" id="nom-reason" rows="3" placeholder="e.g. Kwame runs the library day to day and should approve stock changes when I am on leave."></textarea></div>`,
+      footer: `<button type="button" class="btn btn-secondary" data-close>Cancel</button>
+        <button type="button" class="btn btn-primary" id="nom-save">Submit nomination</button>`
+    });
+    modal.root.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', modal.close));
+    modal.root.querySelector('#nom-save').addEventListener('click', async (e) => {
+      const reason = modal.root.querySelector('#nom-reason').value.trim();
+      const button = e.currentTarget;
+      setButtonLoading(button, true, 'Submitting…');
+      try {
+        await requestAppointment({ staffUid: member.id, reason }, user);
+        modal.close();
+        toast('Nomination recorded. A different administrator must approve it.', 'success');
+        state.tab = 'appointments';
+        ctx.refresh();
+      } catch (err) {
+        toast(err.message, 'error');
+        setButtonLoading(button, false);
+      }
+    });
+  }
+
+  function resetAccess(member) {
+    const modal = openModal({
+      title: `Reset access · ${member.fullName}`,
+      body: `
+        <p class="small">Set a new temporary password${member.email ? ` for <strong>${esc(member.email)}</strong>` : ''}. The staff member should change it after signing in.</p>
+        <div class="field"><label for="reset-pass">Temporary password</label>
+          <div class="row" style="gap:.35rem">
+            <input class="input mono grow" id="reset-pass" value="${esc(suggestTempPassword())}">
+            <button type="button" class="btn btn-secondary btn-sm" id="reset-regen">New</button>
+          </div>
+        </div>`,
+      footer: `<button type="button" class="btn btn-secondary" data-close>Cancel</button>
+        <button type="button" class="btn btn-primary" id="reset-save">Reset password</button>`
+    });
+    modal.root.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', modal.close));
+    modal.root.querySelector('#reset-regen').addEventListener('click', () => {
+      modal.root.querySelector('#reset-pass').value = suggestTempPassword();
+    });
+    modal.root.querySelector('#reset-save').addEventListener('click', async (e) => {
+      const button = e.currentTarget;
+      const password = modal.root.querySelector('#reset-pass').value;
+      setButtonLoading(button, true, 'Resetting…');
+      try {
+        await issuePasswordReset(member.id, user, password);
+        modal.close();
+        toast(`Access reset. Share the temporary password with ${member.fullName}.`, 'success');
+        ctx.refresh();
+      } catch (err) {
+        toast(err.message, 'error');
+        setButtonLoading(button, false);
+      }
+    });
+  }
+
+  function suspend(member) {
+    const modal = openModal({
+      title: `Suspend ${member.fullName}`,
+      subtitle: 'Their sign-in is blocked immediately until access is restored.',
+      body: `<div class="field"><label for="sus-reason">Reason *</label>
+        <textarea class="textarea" id="sus-reason" rows="3" placeholder="e.g. Under investigation — stock discrepancy in Bay B."></textarea></div>`,
+      footer: `<button type="button" class="btn btn-secondary" data-close>Cancel</button>
+        <button type="button" class="btn btn-danger" id="sus-save">Suspend account</button>`
+    });
+    modal.root.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', modal.close));
+    modal.root.querySelector('#sus-save').addEventListener('click', async (e) => {
+      const reason = modal.root.querySelector('#sus-reason').value.trim();
+      const button = e.currentTarget;
+      setButtonLoading(button, true, 'Suspending…');
+      try {
+        await suspendStaff(member.id, reason, user);
+        modal.close();
+        toast(`${member.fullName} has been suspended.`, 'success');
+        ctx.refresh();
+      } catch (err) {
+        toast(err.message, 'error');
+        setButtonLoading(button, false);
+      }
+    });
+  }
+
+  function restore(member) {
+    confirmDialog({
+      title: `Restore ${member.fullName}?`,
+      message: 'Their account becomes active again and they can sign in.',
+      confirmLabel: 'Restore access'
+    }).then(async (ok) => {
+      if (!ok) return;
+      try {
+        await restoreStaffAccess(member.id, user);
+        toast('Access restored.', 'success');
+        ctx.refresh();
+      } catch (err) { toast(err.message, 'error'); }
+    });
+  }
+
+  function demote(member) {
+    confirmDialog({
+      title: `Remove administrator access from ${member.fullName}?`,
+      message: 'They become a Librarian. The last active administrator cannot be demoted.',
+      confirmLabel: 'Remove administrator access',
+      danger: true
+    }).then(async (ok) => {
+      if (!ok) return;
+      try {
+        await demoteAdministrator(member.id, user);
+        toast('Administrator access removed.', 'success');
+        ctx.refresh();
+      } catch (err) { toast(err.message, 'error'); }
+    });
+  }
+
+  function remove(member) {
+    confirmDialog({
+      title: `Delete ${member.fullName}?`,
+      message: 'The sign-in is removed permanently. Their audit history is kept. Consider suspending instead.',
+      confirmLabel: 'Delete account',
+      danger: true
+    }).then(async (ok) => {
+      if (!ok) return;
+      try {
+        await deleteStaffAccount(member.id, user);
+        toast('Staff account deleted.', 'success');
+        ctx.refresh();
+      } catch (err) { toast(err.message, 'error'); }
+    });
+  }
+
+  /* --------------------------------------------------------------- wiring */
+  container.querySelector('#add-staff').addEventListener('click', () => openStaffForm(null));
+  container.querySelector('#staff-tabs').addEventListener('click', (e) => {
+    const tab = e.target.closest('[data-tab]');
+    if (!tab) return;
+    state.tab = tab.dataset.tab;
+    container.querySelectorAll('#staff-tabs .tab').forEach((t) => t.classList.toggle('is-active', t === tab));
+    renderPanel();
   });
+  container.querySelector('#staff-search').addEventListener('input', debounce((e) => {
+    state.q = e.target.value;
+    state.logQ = e.target.value;
+    state.page = 1;
+    renderPanel();
+  }, 200));
+
+  renderPanel();
+  void setStaffActive;
+  void can;
 }

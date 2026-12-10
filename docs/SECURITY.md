@@ -28,24 +28,32 @@ are limited to their own contact fields.
 * `isStaff()` — signed in **and** a `staff` document exists with `active == true`.
 * `isSuperAdmin()` / `isLibrarian()` / `isManager()` — derived from that document.
 * `isStudent()` — signed in **and** an active `students` document exists.
+* `hasOverride(permission)` — the per-account `permissionOverrides` map on the
+  staff document; `isReviewer()` and `isSupportTeam()` build on it.
 
 | Collection | Read | Write |
 | --- | --- | --- |
 | `staff` | any active staff | nobody (Cloud Functions only) |
 | `students` | staff, or the student themself | students: `email`, `interests`, `updatedAt`, `phone`, `photoUrl`; staff: full; create only via self-registration pattern or Cloud Functions |
 | `studentIds` | staff only | create once by the registering student, matching their own Auth email |
-| `books` | signed in | managers; desk staff may only touch availability counters |
-| `bookCopies` | signed in | managers create/delete; staff update (circulation) |
-| `shelves` | signed in | managers |
+| `books` | signed in | Super Admin only; desk staff may only touch availability counters |
+| `bookCopies` | signed in | Super Admin create/delete; staff update (circulation) |
+| `shelves` | signed in | Super Admin only |
 | `loans` | staff, or the owning student | staff create/update; managers delete |
 | `reservations` | staff, or the owning student | staff; **students go through Cloud Functions** |
 | `notifications` | staff, or the recipient | staff; recipients may only flip `read`/`readAt`, and delete their own |
-| `digitalResources` | staff; students only when `published == true` | managers; students may bump `views`/`downloads` |
+| `digitalResources` | staff; students only when `published == true` | Super Admin; students may bump `views`/`downloads` |
 | `activityLogs` | managers | append-only, `actorUid` must be the caller |
 | `settings` | signed in | Super Admin only |
+| `changeRequests` | the requester and reviewers | **nobody** — Cloud Functions only |
+| `adminAppointments` | any active staff | **nobody** — Cloud Functions only |
+| `supportTickets` | the reporter, or the support team | **nobody** — Cloud Functions only |
 
 There is **no** `allow read, write: if true` anywhere, and unmatched paths are
-denied by default.
+denied by default. Because catalogue, shelf, digital and policy writes are closed
+to everyone except the Super Admin, granting a librarian `books.manage` in the UI
+cannot turn into a direct Firestore write: the change must go through
+`submitChangeRequest` and an administrator's approval.
 
 ### Why reservations are server-side
 
@@ -62,6 +70,24 @@ Staff keep the client-side path because their rules already allow the full
 write set.
 
 ---
+
+### Why approvals are server-side in Firebase mode
+
+The Approval Centre is a *workflow*, so its integrity cannot depend on the
+browser:
+
+* `submitChangeRequest` re-reads the caller's staff document, checks
+  `approvals.submit`, honours the administrator's per-action switches and stores
+  the request with the Admin SDK. A staff client cannot write `books` directly.
+* `reviewChangeRequest` re-checks `approvals.review`, refuses self-review,
+  applies the proposal server-side, and records the reviewer, comment and result.
+  If applying fails, the request is rejected with the failure — an approval never
+  reports success for a change that did not happen.
+* `adminAppointments` follow the same shape: one administrator nominates, a
+  different one approves, and the role change happens in the function with an
+  updated custom claim.
+* `updateStaffPermissions` accepts only the 29 known permission keys and refuses
+  to edit the caller's own account or an existing administrator.
 
 ## 3. Storage rules
 
@@ -97,10 +123,18 @@ for an authenticated user, and the object itself is not world-readable.
 
 ---
 
+* `support/{ticketId}/{file}` — ticket attachments: any signed-in account may
+  upload a PDF or image under 5 MB; reads need a signed-in session, and the
+  object is only reachable through an unguessable download token.
+
 ## 5. Guardrails
 
 * A Super Admin cannot demote, deactivate or delete **the last active Super
   Admin**, and cannot change their own role or deactivate themselves.
+* Nobody can review their own change request or approve an administrator
+  appointment they nominated.
+* Administrators hold every permission through their role; overrides are refused
+  for them, so there is no way to partially disable an administrator silently.
 * A staff or student account that is deactivated is also disabled in Firebase
   Authentication, and its refresh tokens are revoked.
 * Returning a book twice, issuing a copy that is not available, exceeding the
@@ -140,4 +174,12 @@ for an authenticated user, and the object itself is not world-readable.
 4. **Storage URL tokens** are revocable but, while valid, work for anyone holding
    them. Do not share links to digital resources.
 5. **Demo mode is not production security** — everything lives in the browser and
-   can be edited by the person using it.
+   can be edited by the person using it. In demo mode the approval gate is
+   enforced by the service layer, not by rules; Firebase mode is the security
+   boundary.
+6. **Support attachments are token-protected, not per-user authorised in
+   Storage.** Firebase download URLs carry an unguessable token; anyone given the
+   link can open the file. Do not forward ticket attachments.
+7. **Settings switches are convenience, not security.** Turning an approval rule
+   off stops the UI from submitting a request, but rules and functions still
+   require an administrator for direct writes. Administrators are trusted.

@@ -62,6 +62,22 @@ service cloud.firestore {
       return signedIn() && exists(studentDoc()) && get(studentDoc()).data.active == true;
     }
 
+    /** Per-account permission override granted by an administrator. */
+    function hasOverride(permission) {
+      return isStaff()
+        && get(staffDoc()).data.get('permissionOverrides', {}).get(permission, false) == true;
+    }
+
+    /** Support team: administrators, managers or an explicit support.manage grant. */
+    function isSupportTeam() {
+      return isManager() || hasOverride('support.manage');
+    }
+
+    /** Approval reviewers: administrators or an explicit approvals.review grant. */
+    function isReviewer() {
+      return isSuperAdmin() || hasOverride('approvals.review');
+    }
+
     function isOwner(uidField) {
       return signedIn() && resource.data[uidField] == request.auth.uid;
     }
@@ -126,13 +142,16 @@ service cloud.firestore {
     }
 
     /* -------------------------------------------------------------- books */
+    // Catalogue and shelf records are written by Cloud Functions (Admin SDK) or
+    // by an administrator applying a request. Librarians and staff must submit
+    // a change request, so direct client writes are closed to them even when an
+    // individual permission was granted in the UI.
     match /books/{bookId} {
       allow read: if signedIn();
-      allow create, delete: if isManager();
+      allow create, delete: if isSuperAdmin();
       // Anyone at the desk may adjust availability counters (issue/return);
-      // bibliographic edits stay with managers.
-      // Circulation inside a transaction rewrites the derived counters only.
-      allow update: if isManager()
+      // bibliographic fields stay closed.
+      allow update: if isSuperAdmin()
         || (isStaff() && onlyChanged([
           'availableCopies', 'borrowedCopies', 'reservedCopies', 'lostCopies', 'damagedCopies',
           'totalCopies', 'timesBorrowed', 'updatedAt'
@@ -141,14 +160,14 @@ service cloud.firestore {
 
     match /bookCopies/{copyId} {
       allow read: if signedIn();
-      allow create, delete: if isManager();
+      allow create, delete: if isSuperAdmin();
       // Circulation changes copy status, condition and shelf position.
       allow update: if isStaff();
     }
 
     match /shelves/{shelfId} {
       allow read: if signedIn();
-      allow write: if isManager();
+      allow write: if isSuperAdmin();
     }
 
     /* -------------------------------------------------------------- loans */
@@ -181,8 +200,8 @@ service cloud.firestore {
     /* --------------------------------------------------- digital resources */
     match /digitalResources/{resourceId} {
       allow read: if isStaff() || (isStudent() && resource.data.published == true);
-      allow create, delete: if isManager();
-      allow update: if isManager()
+      allow create, delete: if isSuperAdmin();
+      allow update: if isSuperAdmin()
         || (isStudent() && onlyChanged(['views', 'downloads']));
     }
 
@@ -198,6 +217,31 @@ service cloud.firestore {
     match /settings/{settingId} {
       allow read: if signedIn();
       allow write: if isSuperAdmin();
+    }
+
+    /* ----------------------------------------------------- change requests */
+    // The Approval Centre reads requests; the only writes are made by Cloud
+    // Functions, which re-check permissions server-side. Clients (including
+    // administrators) cannot forge an approval or bypass the gate.
+    match /changeRequests/{requestId} {
+      allow read: if isStaff() && (isReviewer() || resource.data.requestedByUid == request.auth.uid);
+      allow create, update, delete: if false;
+    }
+
+    /* ------------------------------------------------ administrator appointments */
+    match /adminAppointments/{appointmentId} {
+      allow read: if isStaff();
+      allow create, update, delete: if false;
+    }
+
+    /* ------------------------------------------------------ support tickets */
+    // Reporters read their own tickets; the support team reads all of them.
+    // Creation, replies, status changes and assignment all run in Cloud
+    // Functions so a client cannot rewrite a ticket it does not own.
+    match /supportTickets/{ticketId} {
+      allow read: if isStaff() && (isSupportTeam() || resource.data.reporterUid == request.auth.uid)
+        || (isStudent() && resource.data.reporterUid == request.auth.uid);
+      allow create, update, delete: if false;
     }
   }
 }

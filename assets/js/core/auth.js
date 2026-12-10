@@ -78,13 +78,21 @@ async function loadProfile(uid) {
 }
 
 function shapeUser(uid, identity) {
+  const profile = identity.profile || {};
   return {
     uid,
     email: identity.email,
     role: identity.role,
     portal: identity.portal,
     name: identity.name,
-    profile: identity.profile
+    profile,
+    // Governance fields are copied out of the profile so permission checks do
+    // not depend on how each caller nests the record.
+    permissionOverrides: profile.permissionOverrides || null,
+    staffId: profile.staffId || null,
+    studentId: profile.studentId || null,
+    active: profile.active !== false,
+    suspended: profile.suspended === true
   };
 }
 
@@ -267,6 +275,12 @@ export const auth = {
     }
     if (identity.profile.active === false) {
       throw new AuthError('This staff account has been deactivated. Contact the Super Admin.', 'auth/user-disabled');
+    }
+    if (identity.profile.suspended === true) {
+      throw new AuthError(
+        `This staff account is suspended${identity.profile.suspendedReason ? `: ${identity.profile.suspendedReason}` : '.'} Contact the Super Admin.`,
+        'auth/user-suspended'
+      );
     }
     saveSession(uid);
     state.user = shapeUser(uid, identity);

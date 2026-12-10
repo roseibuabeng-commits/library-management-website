@@ -696,3 +696,683 @@ exports.resolveStudentLogin = onCall({ cors: true }, async (request) => {
   if (!loginEmail) throw new HttpsError('not-found', 'No student account matches that ID.');
   return { loginEmail };
 });
+
+/* ============================================================================
+ *  GOVERNANCE: PERMISSIONS, ADMINISTRATOR APPOINTMENTS
+ * ==========================================================================*/
+
+/**
+ * Server-side mirror of the permission catalogue in assets/js/core/permissions.js.
+ * Keep the two lists in sync — the functions file is the enforcement point.
+ */
+const PERMISSION_KEYS = [
+  'books.view', 'books.manage', 'books.edit', 'books.delete', 'copies.manage', 'shelves.manage',
+  'classification.view', 'circulation.issue', 'circulation.return', 'reservations.view',
+  'reservations.manage', 'students.view', 'students.register', 'students.manage',
+  'digital.view', 'digital.manage', 'notifications.view', 'notifications.send',
+  'reports.view', 'reports.export', 'logs.view', 'approvals.submit', 'approvals.review',
+  'staff.manage', 'admin.appoint', 'settings.view', 'settings.manage', 'support.create',
+  'support.manage'
+];
+
+const ROLE_PERMISSIONS = {
+  super_admin: ['*'],
+  librarian: [
+    'dashboard.view', 'books.view', 'books.manage', 'books.edit', 'copies.manage', 'shelves.manage',
+    'classification.view', 'circulation.issue', 'circulation.return', 'reservations.view',
+    'reservations.manage', 'students.view', 'students.manage', 'students.register', 'digital.view',
+    'digital.manage', 'reports.view', 'reports.export', 'notifications.view', 'notifications.send',
+    'approvals.submit', 'approvals.viewOwn', 'support.create', 'support.manage', 'logs.view',
+    'settings.view'
+  ],
+  library_staff: [
+    'dashboard.view', 'books.view', 'classification.view', 'circulation.issue', 'circulation.return',
+    'reservations.view', 'reservations.manage', 'students.view', 'students.register', 'digital.view',
+    'notifications.view', 'approvals.submit', 'approvals.viewOwn', 'support.create'
+  ],
+  student: ['catalogue.view', 'loans.viewOwn', 'reservations.create', 'digital.view', 'profile.edit', 'support.create']
+};
+
+function staffCan(staff, permission) {
+  const overrides = staff.permissionOverrides || {};
+  if (Object.prototype.hasOwnProperty.call(overrides, permission)) return overrides[permission] === true;
+  const granted = ROLE_PERMISSIONS[staff.role] || [];
+  return granted.includes('*') || granted.includes(permission);
+}
+
+function assertCan(staff, permission, message = 'Your permissions do not allow this action.') {
+  if (!staffCan(staff, permission)) throw new HttpsError('permission-denied', message);
+}
+
+async function requireReviewer(request) {
+  const staff = await requireStaff(request, STAFF_ROLES);
+  assertCan(staff, 'approvals.review', 'Only an administrator can review change requests.');
+  return staff;
+}
+
+/**
+ * Grant or revoke individual permissions for one staff account.
+ * Overrides are stored on the staff document; the client can only ever read
+ * them, never write them.
+ */
+exports.updateStaffPermissions = onCall(async (request) => {
+  const actor = await requireStaff(request, ['super_admin']);
+  const uidValue = String((request.data || {}).uid || '').trim();
+  const overrides = (request.data || {}).overrides || {};
+  if (!uidValue) throw new HttpsError('invalid-argument', 'Choose a staff account.');
+  if (uidValue === actor.uid) throw new HttpsError('failed-precondition', 'You cannot change your own permissions. Ask another administrator.');
+
+  const snap = await db.doc(`staff/${uidValue}`).get();
+  if (!snap.exists) throw new HttpsError('not-found', 'That staff account no longer exists.');
+  const target = snap.data();
+  if (target.role === 'super_admin') throw new HttpsError('failed-precondition', 'Administrators already hold every permission.');
+
+  const clean = {};
+  Object.keys(overrides).forEach((key) => {
+    if (!PERMISSION_KEYS.includes(key)) throw new HttpsError('invalid-argument', `Unknown permission: ${key}`);
+    clean[key] = overrides[key] === true;
+  });
+
+  await db.doc(`staff/${uidValue}`).update({ permissionOverrides: clean, updatedAt: now(), updatedBy: actor.uid });
+  await writeActivity({
+    action: 'staff.permissions', actorUid: actor.uid, actorName: actor.fullName,
+    entityType: 'staff', entityId: uidValue,
+    summary: `Updated permissions for ${target.fullName}: ${Object.keys(clean).length} override(s)`
+  });
+  return { ok: true, overrides: clean };
+});
+
+/**
+ * Nominate an active staff member for administrator privileges. A second
+ * administrator must approve the appointment — nobody can promote themselves.
+ */
+exports.appointAdministrator = onCall(async (request) => {
+  const actor = await requireStaff(request, STAFF_ROLES);
+  assertCan(actor, 'admin.appoint', 'Only an administrator can nominate another administrator.');
+  const staffUid = String((request.data || {}).staffUid || '').trim();
+  const reason = String((request.data || {}).reason || '').trim();
+  if (reason.length < 8) throw new HttpsError('invalid-argument', 'Explain why this appointment is needed (at least 8 characters).');
+  if (staffUid === actor.uid) throw new HttpsError('failed-precondition', 'You cannot nominate yourself.');
+
+  const targetSnap = await db.doc(`staff/${staffUid}`).get();
+  if (!targetSnap.exists) throw new HttpsError('not-found', 'That staff account no longer exists.');
+  const target = targetSnap.data();
+  if (target.active === false) throw new HttpsError('failed-precondition', 'Reactivate this account before nominating it.');
+  if (target.role === 'super_admin') throw new HttpsError('failed-precondition', 'This staff member is already an administrator.');
+
+  const existing = await db.collection('adminAppointments').where('staffUid', '==', staffUid).where('status', '==', 'pending').get();
+  if (!existing.empty) throw new HttpsError('already-exists', 'There is already a pending appointment for this staff member.');
+
+  const id = db.collection('adminAppointments').doc().id;
+  const appointment = {
+    id, staffUid, staffName: target.fullName, staffRole: target.role,
+    reason, status: 'pending', requestedByUid: actor.uid, requestedByName: actor.fullName,
+    createdAt: now(), reviewedByUid: null, reviewedByName: null, reviewedAt: null, reviewComments: ''
+  };
+  await db.doc(`adminAppointments/${id}`).set(appointment);
+
+  await writeActivity({
+    action: 'admin.appoint.request', actorUid: actor.uid, actorName: actor.fullName,
+    entityType: 'adminAppointment', entityId: id,
+    summary: `Nominated ${target.fullName} as administrator`
+  });
+
+  const reviewers = await db.collection('staff').where('role', '==', 'super_admin').get();
+  await Promise.all(reviewers.docs.filter((doc) => doc.id !== actor.uid).map((doc) => db.collection('notifications').add({
+    userUid: doc.id, type: 'approval', title: 'Administrator appointment to review',
+    message: `${actor.fullName} nominated ${target.fullName} as an administrator.`,
+    link: '/staff/#/staff?tab=appointments', read: false, createdAt: now()
+  })));
+
+  return { applied: false, appointment };
+});
+
+/** Approve or reject an appointment. Self-review is refused. */
+exports.reviewAdministratorAppointment = onCall(async (request) => {
+  const reviewer = await requireStaff(request, ['super_admin']);
+  const appointmentId = String((request.data || {}).appointmentId || '').trim();
+  const decision = String((request.data || {}).decision || '').trim();
+  const comment = String((request.data || {}).comment || '').trim();
+  if (!appointmentId) throw new HttpsError('invalid-argument', 'Choose an appointment.');
+  if (!['approve', 'reject'].includes(decision)) throw new HttpsError('invalid-argument', 'Decision must be approve or reject.');
+  if (decision === 'reject' && comment.length < 4) throw new HttpsError('invalid-argument', 'Explain why the appointment is rejected.');
+
+  const ref = db.doc(`adminAppointments/${appointmentId}`);
+  const snap = await ref.get();
+  if (!snap.exists) throw new HttpsError('not-found', 'That appointment no longer exists.');
+  const appointment = snap.data();
+  if (appointment.status !== 'pending') throw new HttpsError('failed-precondition', 'This appointment has already been decided.');
+  if (appointment.requestedByUid === reviewer.uid) throw new HttpsError('failed-precondition', 'You cannot review an appointment you nominated. Ask another administrator.');
+
+  await ref.update({
+    status: decision === 'approve' ? 'approved' : 'rejected',
+    reviewedByUid: reviewer.uid, reviewedByName: reviewer.fullName,
+    reviewedAt: now(), reviewComments: comment
+  });
+
+  if (decision === 'approve') {
+    await db.doc(`staff/${appointment.staffUid}`).update({
+      role: 'super_admin', permissionOverrides: {}, promotedAt: now(),
+      promotedByUid: reviewer.uid, promotedByName: reviewer.fullName, updatedAt: now()
+    });
+    await auth.setCustomUserClaims(appointment.staffUid, { role: 'super_admin' }).catch((err) => {
+      console.error('[tss] custom claim update failed', err);
+    });
+  }
+
+  await db.collection('notifications').add({
+    userUid: appointment.staffUid, type: 'approval',
+    title: decision === 'approve' ? 'You are now an administrator' : 'Administrator appointment not approved',
+    message: decision === 'approve'
+      ? 'Your appointment was approved. Sign out and back in to see the administrator tools.'
+      : `Your appointment was not approved.${comment ? ` ${comment}` : ''}`,
+    link: '/staff/#/dashboard', read: false, createdAt: now()
+  });
+
+  await writeActivity({
+    action: decision === 'approve' ? 'admin.appoint.approve' : 'admin.appoint.reject',
+    actorUid: reviewer.uid, actorName: reviewer.fullName,
+    entityType: 'adminAppointment', entityId: appointmentId,
+    summary: `${decision === 'approve' ? 'Approved' : 'Rejected'} appointment for ${appointment.staffName}`
+  });
+
+  return { ok: true, status: decision === 'approve' ? 'approved' : 'rejected' };
+});
+
+/* ============================================================================
+ *  CHANGE REQUESTS (ADMINISTRATOR APPROVAL CENTRE)
+ * ==========================================================================*/
+
+const REQUEST_TYPES = {
+  'book.create': 'book', 'book.update': 'book', 'book.copies': 'book', 'book.archive': 'book',
+  'book.restore': 'book', 'book.classify': 'book', 'shelf.create': 'shelf', 'shelf.update': 'shelf',
+  'shelf.archive': 'shelf', 'digital.create': 'digitalResource', 'digital.update': 'digitalResource',
+  'digital.delete': 'digitalResource', 'settings.update': 'settings'
+};
+
+const BOOK_FIELDS = [
+  'title', 'author', 'isbn', 'bookCode', 'category', 'subject', 'publisher', 'publicationYear',
+  'description', 'shelfId', 'coverUrl', 'coverPath', 'featured', 'status', 'academicLevel',
+  'readingPurpose', 'language', 'tags', 'keywords'
+];
+
+const SHELF_FIELDS = ['name', 'code', 'location', 'description', 'capacity', 'subject', 'active'];
+
+const SETTINGS_FIELDS = [
+  'schoolName', 'libraryName', 'motto', 'address', 'phone', 'email', 'academicYear',
+  'maxBooksPerStudent', 'loanDurationDays', 'maxRenewals', 'renewalExtensionDays',
+  'reservationLimit', 'reservationHoldDays', 'blockOverdueBorrowers',
+  'allowStudentSelfRegistration', 'requireStaffApprovalForStudents', 'notifyOnReservationReady',
+  'notifyOverdueDaysBefore', 'digitalAllowDownloadDefault', 'digitalMaxFileSizeMb',
+  'weeklyOpeningHours', 'returnPolicy', 'overduePolicy', 'lostDamagedPolicy',
+  'approvalRequiredFor', 'approvalNotifyReviewers'
+];
+
+function pickFields(source, fields) {
+  const out = {};
+  fields.forEach((field) => {
+    if (source && Object.prototype.hasOwnProperty.call(source, field)) out[field] = source[field];
+  });
+  return out;
+}
+
+/** Materialise an approved proposal. Runs with the reviewer's identity recorded. */
+async function applyProposalServer(requestDoc, reviewer) {
+  const proposed = requestDoc.proposed || {};
+  const targetId = requestDoc.targetId;
+  const stamp = { updatedAt: now(), updatedBy: reviewer.uid };
+
+  switch (requestDoc.type) {
+    case 'book.create': {
+      const bookInput = pickFields(proposed.book || {}, BOOK_FIELDS);
+      if (!bookInput.title) throw new HttpsError('invalid-argument', 'The proposed book has no title.');
+      const bookRef = db.collection('books').doc();
+      const bookCode = String(bookInput.bookCode || `TSS-${bookRef.id.slice(-4).toUpperCase()}`).toUpperCase();
+      const copies = Math.max(1, Math.min(200, Number(proposed.copies || 1)));
+      await db.runTransaction(async (tx) => {
+        tx.set(bookRef, {
+          ...bookInput, bookCode, totalCopies: copies, availableCopies: copies, borrowedCopies: 0,
+          reservedCopies: 0, damagedCopies: 0, lostCopies: 0, status: 'active',
+          createdAt: now(), createdBy: reviewer.uid, createdByName: reviewer.fullName, ...stamp
+        });
+        for (let i = 1; i <= copies; i += 1) {
+          const copyRef = db.collection('bookCopies').doc();
+          tx.set(copyRef, {
+            bookId: bookRef.id, bookTitle: bookInput.title, bookCode,
+            barcode: `${bookCode}-${String(i).padStart(3, '0')}`,
+            copyNumber: i, condition: proposed.condition || 'good', status: 'available',
+            shelfId: bookInput.shelfId || null, createdAt: now(), createdBy: reviewer.uid
+          });
+        }
+      });
+      return { bookId: bookRef.id };
+    }
+    case 'book.update':
+    case 'book.classify': {
+      if (!targetId) throw new HttpsError('invalid-argument', 'No book selected.');
+      await db.doc(`books/${targetId}`).update({ ...pickFields(proposed.patch || {}, BOOK_FIELDS), ...stamp });
+      return { bookId: targetId };
+    }
+    case 'book.copies': {
+      const bookSnap = await db.doc(`books/${targetId}`).get();
+      if (!bookSnap.exists) throw new HttpsError('not-found', 'That book no longer exists.');
+      const book = bookSnap.data();
+      const count = Math.max(1, Math.min(200, Number(proposed.count || 1)));
+      let start = Number(book.totalCopies || 0);
+      await db.runTransaction(async (tx) => {
+        for (let i = 1; i <= count; i += 1) {
+          start += 1;
+          tx.set(db.collection('bookCopies').doc(), {
+            bookId: targetId, bookTitle: book.title, bookCode: book.bookCode,
+            barcode: `${book.bookCode}-${String(start).padStart(3, '0')}`,
+            copyNumber: start, condition: proposed.condition || 'good', status: 'available',
+            shelfId: proposed.shelfId || book.shelfId || null, createdAt: now(), createdBy: reviewer.uid
+          });
+        }
+        tx.update(bookSnap.ref, { totalCopies: start, availableCopies: Number(book.availableCopies || 0) + count, ...stamp });
+      });
+      return { added: count };
+    }
+    case 'book.archive':
+    case 'book.restore': {
+      if (!targetId) throw new HttpsError('invalid-argument', 'No book selected.');
+      await db.doc(`books/${targetId}`).update({ status: requestDoc.type === 'book.archive' ? 'archived' : 'active', ...stamp });
+      return { bookId: targetId };
+    }
+    case 'shelf.create': {
+      const shelfInput = pickFields(proposed.shelf || {}, SHELF_FIELDS);
+      if (!shelfInput.name) throw new HttpsError('invalid-argument', 'The proposed shelf has no name.');
+      const ref = db.collection('shelves').doc();
+      await ref.set({ ...shelfInput, active: shelfInput.active !== false, createdAt: now(), createdBy: reviewer.uid, ...stamp });
+      return { shelfId: ref.id };
+    }
+    case 'shelf.update': {
+      if (!targetId) throw new HttpsError('invalid-argument', 'No shelf selected.');
+      await db.doc(`shelves/${targetId}`).update({ ...pickFields(proposed.patch || {}, SHELF_FIELDS), ...stamp });
+      return { shelfId: targetId };
+    }
+    case 'shelf.archive': {
+      if (!targetId) throw new HttpsError('invalid-argument', 'No shelf selected.');
+      const copies = await db.collection('bookCopies').where('shelfId', '==', targetId).limit(1).get();
+      if (!copies.empty) throw new HttpsError('failed-precondition', 'This shelf still holds copies and cannot be archived.');
+      await db.doc(`shelves/${targetId}`).update({ active: false, ...stamp });
+      return { shelfId: targetId };
+    }
+    case 'digital.create': {
+      const meta = proposed.resource || {};
+      if (!meta.storagePath || !meta.title) throw new HttpsError('invalid-argument', 'The digital resource is incomplete.');
+      const ref = db.collection('digitalResources').doc(meta.id || undefined);
+      await ref.set({
+        title: String(meta.title).trim(), description: String(meta.description || ''),
+        category: meta.category || 'Study Guide', subject: meta.subject || 'General Knowledge',
+        published: meta.published !== false, allowDownload: meta.allowDownload !== false,
+        storagePath: meta.storagePath, fileName: meta.fileName || `${ref.id}.pdf`,
+        fileSize: Number(meta.fileSize || 0), mime: 'application/pdf',
+        uploadedBy: requestDoc.requestedByUid, uploadedByName: requestDoc.requestedByName,
+        uploadedAt: now(), views: 0, downloads: 0, ...stamp
+      });
+      return { resourceId: ref.id };
+    }
+    case 'digital.update': {
+      if (!targetId) throw new HttpsError('invalid-argument', 'No resource selected.');
+      const patch = pickFields(proposed.patch || {}, ['title', 'description', 'category', 'subject', 'published', 'allowDownload']);
+      await db.doc(`digitalResources/${targetId}`).update({ ...patch, ...stamp });
+      return { resourceId: targetId };
+    }
+    case 'digital.delete': {
+      if (!targetId) throw new HttpsError('invalid-argument', 'No resource selected.');
+      await db.doc(`digitalResources/${targetId}`).delete();
+      return { deleted: targetId };
+    }
+    case 'settings.update': {
+      const patch = pickFields(proposed.patch || {}, SETTINGS_FIELDS);
+      await db.doc('settings/library').set({ ...patch, updatedAt: now(), updatedBy: reviewer.uid }, { merge: true });
+      return { updated: Object.keys(patch).length };
+    }
+    default:
+      throw new HttpsError('invalid-argument', `No handler for ${requestDoc.type}.`);
+  }
+}
+
+/** Staff submit; administrators apply immediately (and are still audited). */
+exports.submitChangeRequest = onCall(async (request) => {
+  const staff = await requireStaff(request, STAFF_ROLES);
+  const data = request.data || {};
+  const type = String(data.type || '');
+  if (!REQUEST_TYPES[type]) throw new HttpsError('invalid-argument', 'Unknown change type.');
+  const reason = String(data.reason || '').trim();
+  if (reason.length < 8) throw new HttpsError('invalid-argument', 'Give a short reason for the change (at least 8 characters).');
+
+  const targetLabel = String(data.targetLabel || 'Untitled').slice(0, 160);
+  const base = {
+    type, entityType: REQUEST_TYPES[type], targetId: data.targetId || null, targetLabel,
+    before: data.before || null, proposed: data.proposed || {},
+    reason, requestedByUid: staff.uid, requestedByName: staff.fullName,
+    requestedByRole: staff.role, createdAt: now()
+  };
+
+  if (staff.role === 'super_admin') {
+    const result = await applyProposalServer({ ...base, type }, staff);
+    await writeActivity({
+      action: 'change.direct', actorUid: staff.uid, actorName: staff.fullName,
+      entityType: REQUEST_TYPES[type], entityId: base.targetId,
+      summary: `Applied directly (administrator): ${targetLabel}`
+    });
+    return { applied: true, result };
+  }
+
+  assertCan(staff, 'approvals.submit');
+  const ref = db.collection('changeRequests').doc();
+  const doc = {
+    id: ref.id, ...base, summary: `${targetLabel} · ${type}`, status: 'pending',
+    reviewedByUid: null, reviewedByName: null, reviewedAt: null,
+    reviewComments: '', infoMessage: '', appliedAt: null
+  };
+  await ref.set(doc);
+
+  const reviewers = await db.collection('staff').where('role', '==', 'super_admin').get();
+  await Promise.all(reviewers.docs.filter((item) => item.id !== staff.uid).map((item) => db.collection('notifications').add({
+    userUid: item.id, type: 'approval', title: 'Change request awaiting review',
+    message: `${staff.fullName} submitted “${targetLabel}” for approval.`,
+    link: '/staff/#/approvals', read: false, createdAt: now()
+  })));
+
+  await writeActivity({
+    action: 'request.create', actorUid: staff.uid, actorName: staff.fullName,
+    entityType: 'changeRequest', entityId: ref.id,
+    summary: `Submitted ${type} for “${targetLabel}”`
+  });
+
+  return { applied: false, request: doc };
+});
+
+/** Approve, reject, ask for more information, or cancel. */
+exports.reviewChangeRequest = onCall(async (request) => {
+  const data = request.data || {};
+  const requestId = String(data.requestId || '').trim();
+  const action = String(data.action || '');
+  const comment = String(data.comment || '').trim();
+  if (!requestId) throw new HttpsError('invalid-argument', 'Choose a change request.');
+
+  const ref = db.doc(`changeRequests/${requestId}`);
+  const snap = await ref.get();
+  if (!snap.exists) throw new HttpsError('not-found', 'That request no longer exists.');
+  const requestDoc = snap.data();
+
+  if (action === 'cancel') {
+    const staff = await requireStaff(request, STAFF_ROLES);
+    if (requestDoc.requestedByUid !== staff.uid && staff.role !== 'super_admin') {
+      throw new HttpsError('permission-denied', 'You can only withdraw your own requests.');
+    }
+    if (!['pending', 'info_requested'].includes(requestDoc.status)) {
+      throw new HttpsError('failed-precondition', 'This request has already been decided.');
+    }
+    await ref.update({ status: 'cancelled', cancelledAt: now(), cancelledByUid: staff.uid });
+    await writeActivity({
+      action: 'request.cancel', actorUid: staff.uid, actorName: staff.fullName,
+      entityType: 'changeRequest', entityId: requestId,
+      summary: `Withdrew request “${requestDoc.targetLabel}”`
+    });
+    return { ok: true, status: 'cancelled' };
+  }
+
+  const reviewer = await requireReviewer(request);
+  if (requestDoc.requestedByUid === reviewer.uid) {
+    throw new HttpsError('failed-precondition', 'You cannot review your own request. Ask another administrator.');
+  }
+  if (!['pending', 'info_requested'].includes(requestDoc.status)) {
+    throw new HttpsError('failed-precondition', 'This request has already been decided.');
+  }
+  if (!['approve', 'reject', 'info'].includes(action)) {
+    throw new HttpsError('invalid-argument', 'Unknown review action.');
+  }
+  if (action === 'info' && comment.length < 4) throw new HttpsError('invalid-argument', 'Write the information you need.');
+  if (action === 'reject' && comment.length < 4) throw new HttpsError('invalid-argument', 'Give a reason for rejecting the request.');
+
+  if (action === 'info') {
+    await ref.update({
+      status: 'info_requested', infoMessage: comment,
+      reviewedByUid: reviewer.uid, reviewedByName: reviewer.fullName, reviewedAt: now()
+    });
+    await db.collection('notifications').add({
+      userUid: requestDoc.requestedByUid, type: 'approval', title: 'More information needed',
+      message: `${reviewer.fullName} asked for more information about “${requestDoc.targetLabel}”. ${comment}`,
+      link: '/staff/#/approvals', read: false, createdAt: now()
+    });
+    await writeActivity({
+      action: 'request.info', actorUid: reviewer.uid, actorName: reviewer.fullName,
+      entityType: 'changeRequest', entityId: requestId,
+      summary: `Asked for more information on “${requestDoc.targetLabel}”`
+    });
+    return { ok: true, status: 'info_requested' };
+  }
+
+  if (action === 'reject') {
+    await ref.update({
+      status: 'rejected', reviewComments: comment,
+      reviewedByUid: reviewer.uid, reviewedByName: reviewer.fullName, reviewedAt: now()
+    });
+    await db.collection('notifications').add({
+      userUid: requestDoc.requestedByUid, type: 'approval', title: 'Change request rejected',
+      message: `“${requestDoc.targetLabel}” was rejected. ${comment}`,
+      link: '/staff/#/approvals', read: false, createdAt: now()
+    });
+    await writeActivity({
+      action: 'request.reject', actorUid: reviewer.uid, actorName: reviewer.fullName,
+      entityType: 'changeRequest', entityId: requestId,
+      summary: `Rejected “${requestDoc.targetLabel}”: ${comment}`
+    });
+    return { ok: true, status: 'rejected' };
+  }
+
+  // Approve: apply first, then record. If applying fails the request is
+  // rejected with the error so the reviewer is never told a change landed when
+  // it did not.
+  let result;
+  try {
+    result = await applyProposalServer(requestDoc, reviewer);
+  } catch (err) {
+    const message = err && err.message ? err.message : 'The change could not be applied.';
+    await ref.update({
+      status: 'rejected', reviewComments: `Approval failed: ${message}`, applyError: message,
+      reviewedByUid: reviewer.uid, reviewedByName: reviewer.fullName, reviewedAt: now()
+    });
+    throw new HttpsError('failed-precondition', `The change could not be applied: ${message}`);
+  }
+
+  await ref.update({
+    status: 'approved', reviewComments: comment, appliedAt: now(), applyResult: result || null,
+    reviewedByUid: reviewer.uid, reviewedByName: reviewer.fullName, reviewedAt: now()
+  });
+  await db.collection('notifications').add({
+    userUid: requestDoc.requestedByUid, type: 'approval', title: 'Change request approved',
+    message: `“${requestDoc.targetLabel}” was approved and applied.${comment ? ` ${comment}` : ''}`,
+    link: '/staff/#/dashboard', read: false, createdAt: now()
+  });
+  await writeActivity({
+    action: 'request.approve', actorUid: reviewer.uid, actorName: reviewer.fullName,
+    entityType: 'changeRequest', entityId: requestId,
+    summary: `Approved and applied “${requestDoc.targetLabel}”`
+  });
+
+  return { ok: true, status: 'approved', result };
+});
+
+/* ============================================================================
+ *  SUPPORT TICKETS
+ * ==========================================================================*/
+
+const TICKET_CATEGORIES = [
+  'Login problems',
+  'Book management problems',
+  'Database problems',
+  'Borrowing and return problems',
+  'Reservation problems',
+  'QR / barcode scanning problems',
+  'Digital library problems',
+  'Notification problems',
+  'Account and permissions problems',
+  'Website errors',
+  'Other'
+];
+const TICKET_STATUSES = ['pending', 'review', 'progress', 'resolved', 'rejected'];
+
+async function nextTicketNumber() {
+  return db.runTransaction(async (tx) => {
+    const counterRef = db.doc('settings/supportCounter');
+    const snap = await tx.get(counterRef);
+    const year = new Date().getFullYear();
+    const state = snap.exists ? snap.data() : { year, value: 0 };
+    const value = state.year === year ? Number(state.value || 0) + 1 : 1;
+    tx.set(counterRef, { year, value, updatedAt: now() }, { merge: true });
+    return `TSS-SUP-${year}-${String(value).padStart(4, '0')}`;
+  });
+}
+
+function ticketRequesterRole(staff) {
+  if (!staff) return 'Student';
+  return staff.role === 'super_admin' ? 'Super Admin' : staff.role === 'librarian' ? 'Librarian' : 'Library Staff';
+}
+
+/** Create a support ticket. Students and staff both use this callable. */
+exports.createSupportTicket = onCall(async (request) => {
+  if (!request.auth || !request.auth.uid) throw new HttpsError('unauthenticated', 'Sign in to report a problem.');
+  const uid = request.auth.uid;
+  const data = request.data || {};
+  const category = String(data.category || '').trim();
+  const title = String(data.title || '').trim();
+  const description = String(data.description || '').trim();
+  if (!TICKET_CATEGORIES.includes(category)) throw new HttpsError('invalid-argument', 'Choose a problem category.');
+  if (title.length < 5) throw new HttpsError('invalid-argument', 'Give the problem a short title (at least 5 characters).');
+  if (description.length < 20) throw new HttpsError('invalid-argument', 'Describe the problem in at least 20 characters.');
+
+  const staffSnap = await db.doc(`staff/${uid}`).get();
+  const studentSnap = staffSnap.exists ? null : await db.doc(`students/${uid}`).get();
+  if (!staffSnap.exists && !studentSnap?.exists) throw new HttpsError('permission-denied', 'No library account matches this sign-in.');
+
+  const reporter = staffSnap.exists
+    ? { name: staffSnap.data().fullName, role: ticketRequesterRole(staffSnap.data()), identifier: staffSnap.data().staffId || '' }
+    : {
+        name: studentSnap.data().fullName,
+        role: 'Student',
+        identifier: studentSnap.data().studentId || ''
+      };
+  const email = data.email ? String(data.email).trim() : (staffSnap.exists ? staffSnap.data().email : studentSnap.data().email) || '';
+  const phone = String(data.phone || '').trim();
+  if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new HttpsError('invalid-argument', 'Enter a valid email address.');
+  if (phone && !/^[+0-9 ()-]{7,20}$/.test(phone)) throw new HttpsError('invalid-argument', 'Enter a valid phone number.');
+
+  const attachmentUrl = String(data.attachmentUrl || '');
+  if (attachmentUrl && attachmentUrl.length > 2_000_000) throw new HttpsError('invalid-argument', 'The attachment is too large.');
+
+  const ticketNumber = await nextTicketNumber();
+  const ref = db.collection('supportTickets').doc();
+  const ticket = {
+    id: ref.id, ticketNumber, category, title, description,
+    reporterUid: uid, reporterName: reporter.name, reporterRole: reporter.role,
+    reporterIdentifier: reporter.identifier, email, phone,
+    attachmentUrl: attachmentUrl || null, attachmentName: String(data.attachmentName || '').trim() || null,
+    status: 'pending', assignedToUid: null, assignedToName: '',
+    responses: [], createdAt: now(), updatedAt: now(), resolvedAt: null
+  };
+  await ref.set(ticket);
+
+  await writeActivity({
+    action: 'support.create', actorUid: uid, actorName: reporter.name,
+    entityType: 'supportTicket', entityId: ref.id,
+    summary: `Reported ${category}: ${title}`
+  });
+
+  const admins = await db.collection('staff').where('role', '==', 'super_admin').get();
+  const librarians = await db.collection('staff').where('role', '==', 'librarian').get();
+  const recipients = new Set(admins.docs.map((doc) => doc.id));
+  librarians.docs.forEach((doc) => recipients.add(doc.id));
+  await Promise.all(Array.from(recipients).map((id) => db.collection('notifications').add({
+    userUid: id, type: 'support', title: `New support ticket ${ticketNumber}`,
+    message: `${reporter.name} · ${category} · ${title}`,
+    link: '/staff/#/support', read: false, createdAt: now()
+  })));
+
+  return ticket;
+});
+
+/** Reply, reassign, or change status. The reporter can only reply. */
+exports.updateSupportTicket = onCall(async (request) => {
+  if (!request.auth || !request.auth.uid) throw new HttpsError('unauthenticated', 'Sign in to continue.');
+  const uid = request.auth.uid;
+  const data = request.data || {};
+  const ticketId = String(data.ticketId || '').trim();
+  if (!ticketId) throw new HttpsError('invalid-argument', 'Choose a ticket.');
+  const ref = db.doc(`supportTickets/${ticketId}`);
+  const snap = await ref.get();
+  if (!snap.exists) throw new HttpsError('not-found', 'That ticket no longer exists.');
+  const ticket = snap.data();
+
+  const staffSnap = await db.doc(`staff/${uid}`).get();
+  const staff = staffSnap.exists ? { uid, ...staffSnap.data() } : null;
+  const isReporter = ticket.reporterUid === uid;
+  const canManage = staff ? staffCan(staff, 'support.manage') : false;
+  if (!isReporter && !canManage) throw new HttpsError('permission-denied', 'You do not have access to this ticket.');
+
+  const message = String(data.message || data.note || '').trim();
+  const status = data.status ? String(data.status) : '';
+  const assignedToUid = data.assignedToUid !== undefined ? data.assignedToUid : null;
+  const wantsAdminChange = Boolean(status) || assignedToUid !== null;
+  if (wantsAdminChange && !canManage) throw new HttpsError('permission-denied', 'Only the support team can change a ticket.');
+  if (!message && !wantsAdminChange) throw new HttpsError('invalid-argument', 'Nothing to update.');
+  if (message && message.length < 2) throw new HttpsError('invalid-argument', 'Write a message first.');
+  if (status && !TICKET_STATUSES.includes(status)) throw new HttpsError('invalid-argument', 'Unknown ticket status.');
+
+  const authorName = staff ? staff.fullName : ticket.reporterName;
+  const responses = Array.isArray(ticket.responses) ? ticket.responses.slice() : [];
+  if (message) {
+    responses.push({
+      id: `rep_${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+      authorUid: uid, authorName, authorRole: staff ? staff.role : 'student',
+      message, internal: false, createdAt: now()
+    });
+  }
+
+  const patch = { responses, updatedAt: now() };
+  if (status && status !== ticket.status) {
+    patch.status = status;
+    patch.resolvedAt = status === 'resolved' ? now() : null;
+  }
+  if (assignedToUid !== null) {
+    if (assignedToUid) {
+      const assignee = await db.doc(`staff/${assignedToUid}`).get();
+      if (!assignee.exists) throw new HttpsError('not-found', 'That staff member no longer exists.');
+      patch.assignedToUid = assignedToUid;
+      patch.assignedToName = assignee.data().fullName;
+    } else {
+      patch.assignedToUid = null;
+      patch.assignedToName = '';
+    }
+  }
+  await ref.update(patch);
+
+  const recipient = staff ? ticket.reporterUid : (ticket.assignedToUid || null);
+  if (recipient && message) {
+    await db.collection('notifications').add({
+      userUid: recipient, type: 'support', title: `Update on ticket ${ticket.ticketNumber}`,
+      message: message.slice(0, 240), link: staff ? '/student/#/support' : '/staff/#/support',
+      read: false, createdAt: now()
+    });
+  }
+  if (status && status !== ticket.status) {
+    await db.collection('notifications').add({
+      userUid: ticket.reporterUid, type: 'support', title: `Ticket ${ticket.ticketNumber} is now ${status}`,
+      message: message || `Your ticket status changed to ${status}.`,
+      link: '/student/#/support', read: false, createdAt: now()
+    });
+  }
+
+  await writeActivity({
+    action: 'support.update', actorUid: uid, actorName: authorName,
+    entityType: 'supportTicket', entityId: ticketId,
+    summary: `Updated ticket ${ticket.ticketNumber}${status ? ` · ${status}` : ''}`
+  });
+
+  const updated = await ref.get();
+  return { id: updated.id, ...updated.data() };
+});
