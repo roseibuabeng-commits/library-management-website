@@ -153,10 +153,9 @@
             <div class="card-body">
               <h3 style="color:#fff;font-size:.95rem;margin-bottom:1rem">Opening hours</h3>
               <dl class="detail-list" style="grid-template-columns:120px 1fr">
-                <dt style="color:rgba(255,255,255,.5)">Monday – Friday</dt><dd style="color:#fff;border-color:rgba(255,255,255,.12)">8:00 am – 5:00 pm</dd>
-                <dt style="color:rgba(255,255,255,.5)">Saturday</dt><dd style="color:#fff;border-color:rgba(255,255,255,.12)">9:00 am – 1:00 pm</dd>
-                <dt style="color:rgba(255,255,255,.5)">Sunday</dt><dd style="color:#fff;border-color:rgba(255,255,255,.12)">Closed</dd>
-                <dt style="color:rgba(255,255,255,.5)">Contact</dt><dd style="color:#fff;border-color:rgba(255,255,255,.12)">tsslibrarymanagement@gmail.com</dd>
+                <dt style="color:rgba(255,255,255,.5)">Opening hours</dt><dd style="color:#fff;border-color:rgba(255,255,255,.12)" data-library="weeklyOpeningHours" data-empty="Not recorded yet — the library will publish its hours.">Not recorded yet</dd>
+                <dt style="color:rgba(255,255,255,.5)">Librarian</dt><dd style="color:#fff;border-color:rgba(255,255,255,.12)" data-library="librarianName">Not recorded yet</dd>
+                <dt style="color:rgba(255,255,255,.5)">Contact</dt><dd style="color:#fff;border-color:rgba(255,255,255,.12)"><a style="color:#fff" data-library="email" href="mailto:tsslibrarymanagement@gmail.com">tsslibrarymanagement@gmail.com</a></dd>
               </dl>
             </div>
           </div>
@@ -203,9 +202,8 @@
           <p style="display:grid;gap:.45rem;margin:0;color:#8fa6bb">
             <a href="/contact.html">Contact the library</a>
             <a href="/about.html">About the library</a>
-            <span>P. O. Box CO 234, Tema</span>
-            <a href="mailto:tsslibrarymanagement@gmail.com">tsslibrarymanagement@gmail.com</a>
-            <span>+233 (0) 30 000 0000</span>
+            <span data-library="address" data-empty="Tema, Greater Accra Region, Ghana">Tema, Greater Accra Region, Ghana</span>
+            <a data-library="email" href="mailto:tsslibrarymanagement@gmail.com">tsslibrarymanagement@gmail.com</a>
           </p>
         </div>
       </div>
@@ -218,5 +216,6 @@
 
   <script>document.getElementById('year').textContent = new Date().getFullYear();</script>
   <script type="module" src="/assets/js/public/home.js"></script>
+  <script type="module" src="/assets/js/public/library-info.js"></script>
 </body>
 </html>

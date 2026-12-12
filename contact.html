@@ -49,10 +49,10 @@
         <div>
           <h2>Library contact details</h2>
           <ul class="contact-list mt-2">
-            <li><span class="ci">@</span><div><strong>Email</strong><br><a href="mailto:tsslibrarymanagement@gmail.com">tsslibrarymanagement@gmail.com</a><br><span class="small muted">Replies within two school days.</span></div></li>
-            <li><span class="ci">T</span><div><strong>Telephone</strong><br><a href="tel:+233300000000">+233 (0) 30 000 0000</a><br><span class="small muted">During library hours.</span></div></li>
-            <li><span class="ci">A</span><div><strong>Address</strong><br>Community 11, Tema<br>Greater Accra Region, Ghana<br><span class="small muted">Beside the main classroom block.</span></div></li>
-            <li><span class="ci">H</span><div><strong>Opening hours</strong><br>Mon–Fri 8:00 am – 5:00 pm<br>Sat 9:00 am – 1:00 pm<br><span class="small muted">Closed Sundays and public holidays.</span></div></li>
+            <li><span class="ci">@</span><div><strong>Email</strong><br><a data-library="email" href="mailto:tsslibrarymanagement@gmail.com">tsslibrarymanagement@gmail.com</a><br><span class="small muted">Replies within two school days.</span></div></li>
+            <li><span class="ci">T</span><div><strong>Telephone</strong><br><a data-library="phone" data-empty="Not recorded yet" href="tel:">Not recorded yet</a><br><span class="small muted">During library hours.</span></div></li>
+            <li><span class="ci">A</span><div><strong>Address</strong><br><span data-library="address" data-empty="Not recorded yet — ask at the school office.">Not recorded yet</span><br><span class="small muted">Entered by the school administrator in Settings.</span></div></li>
+            <li><span class="ci">H</span><div><strong>Opening hours</strong><br><span data-library="weeklyOpeningHours" data-empty="Not recorded yet — contact the library office.">Not recorded yet</span><br><span class="small muted">Closed Sundays and public holidays unless posted otherwise.</span></div></li>
           </ul>
 
           <div class="card mt-3">
@@ -111,6 +111,7 @@
     </section>
   </main>
   <script type="module" src="/assets/js/public/contact.js"></script>
+  <script type="module" src="/assets/js/public/library-info.js"></script>
 
   <footer class="site-footer">
     <div class="container">
@@ -147,9 +148,8 @@
         <div>
           <h4>Contact</h4>
           <p style="display:grid;gap:.45rem;margin:0;color:#8fa6bb">
-            <span>P. O. Box CO 234, Tema</span>
-            <a href="mailto:tsslibrarymanagement@gmail.com">tsslibrarymanagement@gmail.com</a>
-            <span>+233 (0) 30 000 0000</span>
+            <span data-library="address" data-empty="Tema, Greater Accra Region, Ghana">Tema, Greater Accra Region, Ghana</span>
+            <a data-library="email" href="mailto:tsslibrarymanagement@gmail.com">tsslibrarymanagement@gmail.com</a>
           </p>
         </div>
       </div>

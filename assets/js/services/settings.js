@@ -12,9 +12,12 @@ export const DEFAULT_SETTINGS = {
   id: SETTINGS_ID,
   schoolName: 'Tema Secondary School',
   libraryName: 'TSS Library',
+  librarianName: '',
+  shelfCount: null,
+  libraryNotes: '',
   motto: 'Knowledge, Discipline, Service',
-  address: 'Community 11, Tema, Greater Accra Region, Ghana',
-  phone: '+233 24 555 0100',
+  address: '',
+  phone: '',
   email: 'tsslibrarymanagement@gmail.com',
   academicYear: '2025/2026',
   maxBooksPerStudent: 3,
@@ -30,7 +33,7 @@ export const DEFAULT_SETTINGS = {
   notifyOverdueDaysBefore: 2,
   digitalAllowDownloadDefault: true,
   digitalMaxFileSizeMb: 25,
-  weeklyOpeningHours: 'Mon–Fri 8:00 am – 5:00 pm · Sat 9:00 am – 1:00 pm',
+  weeklyOpeningHours: '',
   // Library policies written out for readers and staff.
   returnPolicy: 'Return books to the circulation desk by the due date. Books may be returned during library hours; the desk scans the copy label and stamps the return.',
   overduePolicy: 'Overdue borrowers are notified and cannot borrow again until the book is returned. Repeated lateness is reported to the form tutor.',
@@ -42,14 +45,15 @@ export const DEFAULT_SETTINGS = {
   approvalNotifyReviewers: true,
   // Public homepage controls (approved for publication by the school).
   publicStatistics: true,
-  publicAnnouncement: 'Library open Monday to Friday 8:00 am – 5:00 pm and Saturday 9:00 am – 1:00 pm. Bring your student ID card to borrow.',
+  publicAnnouncement: '',
   updatedAt: null,
   updatedBy: null
 };
 
 /** Fields a Super Admin may change through System Settings. */
 export const EDITABLE_SETTING_FIELDS = [
-  'schoolName', 'libraryName', 'motto', 'address', 'phone', 'email', 'academicYear',
+  'schoolName', 'libraryName', 'librarianName', 'shelfCount', 'libraryNotes',
+  'motto', 'address', 'phone', 'email', 'academicYear',
   'maxBooksPerStudent', 'loanDurationDays', 'maxRenewals', 'renewalExtensionDays',
   'reservationLimit', 'reservationHoldDays', 'blockOverdueBorrowers',
   'allowStudentSelfRegistration', 'requireStaffApprovalForStudents',

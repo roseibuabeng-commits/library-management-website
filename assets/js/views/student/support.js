@@ -55,8 +55,11 @@ export async function render(container, ctx) {
             <dl class="detail-list compact">
               <dt>Email</dt><dd>${esc(settings.email)}</dd>
               <dt>Phone</dt><dd>${esc(settings.phone)}</dd>
-              <dt>Opening hours</dt><dd>${esc(settings.weeklyOpeningHours)}</dd>
-              <dt>Location</dt><dd>${esc(settings.address)}</dd>
+              <dt>Librarian</dt><dd>${esc(settings.librarianName || 'Not recorded yet')}</dd>
+              <dt>Shelves</dt><dd>${settings.shelfCount ? `${esc(String(settings.shelfCount))} recorded` : 'Not recorded yet'}</dd>
+              <dt>Opening hours</dt><dd>${esc(settings.weeklyOpeningHours || 'Not recorded yet')}</dd>
+              <dt>Location</dt><dd>${esc(settings.address || 'Not recorded yet')}</dd>
+              ${settings.libraryNotes ? `<dt>Library information</dt><dd>${esc(settings.libraryNotes)}</dd>` : ''}
             </dl>
           </div>
         </div>

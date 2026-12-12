@@ -1035,6 +1035,57 @@ async function applyProposalServer(requestDoc, reviewer) {
 }
 
 /** Staff submit; administrators apply immediately (and are still audited). */
+/**
+ * requestAdministratorAccess — a signed-in staff member asks to be promoted.
+ *
+ * It never grants the role. The request is an adminAppointments document that
+ * only a different administrator can approve through
+ * reviewAdministratorAppointment. Ordinary staff cannot approve anything here.
+ */
+exports.requestAdministratorAccess = onCall(async (request) => {
+  const actor = await requireStaff(request, STAFF_ROLES);
+  if (actor.role === 'super_admin') throw new HttpsError('failed-precondition', 'You are already an administrator.');
+  if (actor.active === false || actor.suspended === true) {
+    throw new HttpsError('permission-denied', 'This account is not active. Contact the librarian.');
+  }
+  const data = request.data || {};
+  const reason = String(data.reason || '').trim();
+  const phone = String(data.phone || '').trim() || actor.phone || '';
+  if (reason.length < 8) throw new HttpsError('invalid-argument', 'Explain why you need administrator access (at least 8 characters).');
+  if (phone && !/^[+0-9 ()-]{7,20}$/.test(phone)) throw new HttpsError('invalid-argument', 'Enter a valid phone number, or leave it blank.');
+
+  const pending = await db.collection('adminAppointments')
+    .where('staffUid', '==', actor.uid)
+    .where('status', '==', 'pending')
+    .get();
+  if (!pending.empty) throw new HttpsError('already-exists', 'You already have a pending administrator request.');
+
+  const id = db.collection('adminAppointments').doc().id;
+  const appointment = {
+    id, staffUid: actor.uid, staffName: actor.fullName || '', staffEmail: actor.email || '',
+    staffPhone: phone, staffRole: actor.role,
+    requestedByUid: actor.uid, requestedByName: actor.fullName || '', selfRequested: true,
+    reason, status: 'pending', reviewedByUid: null, reviewedByName: null,
+    reviewedAt: null, reviewComments: '', createdAt: now()
+  };
+  await db.doc(`adminAppointments/${id}`).set(appointment);
+
+  await writeActivity({
+    action: 'admin.request', actorUid: actor.uid, actorName: actor.fullName || '',
+    entityType: 'adminAppointment', entityId: id,
+    summary: `Requested administrator access: ${reason}`
+  });
+
+  const admins = await db.collection('staff').where('role', '==', 'super_admin').get();
+  await Promise.all(admins.docs.filter((doc) => doc.id !== actor.uid).map((doc) => db.collection('notifications').add({
+    userUid: doc.id, type: 'approval', title: 'Administrator access requested',
+    message: `${actor.fullName || 'A staff member'} requested administrator access.`,
+    link: '/admin/admin-appointments.html', read: false, createdAt: now()
+  })));
+
+  return { appointment };
+});
+
 exports.submitChangeRequest = onCall(async (request) => {
   const staff = await requireStaff(request, STAFF_ROLES);
   const data = request.data || {};

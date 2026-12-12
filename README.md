@@ -45,6 +45,8 @@ The school's upgrade request (15 points) is implemented across both portals:
 | Book classification and reading-preference workspace | `/staff/classification.html` |
 | Administrator Approval Centre (before → proposed diff, approve, reject, ask for information, withdraw) | `/admin/approvals.html` |
 | Multiple administrators through a two-person appointment workflow | Staff Management → Appointments |
+| Request Administrator Access — staff apply, a different administrator approves or rejects | `/staff/request-admin.html` |
+| Manual library information — librarian, shelf count, location, hours and notes, entered by the administrator | Settings → School & library identity |
 | Per-account permissions on top of role defaults (29 permissions, 9 groups) | Staff Management → Accounts → Permissions |
 | Staff dashboard with own requests, activity, permissions and notifications | `/staff/dashboard.html` |
 | Settings information centre (school, system status, policies, accounts, approvals, support) | `/admin/settings.html` |
@@ -123,6 +125,12 @@ Enforced in three places: navigation/route guards in the browser, Firestore and 
 
 A staff record's `role`, `active` flag and `permissionOverrides` are the single source of truth; the client never decides them. Permission overrides are written only by an administrator (Cloud Function in Firebase mode), and administrators always hold the full set.
 
+### Requesting administrator access
+
+A member of staff opens **Request Admin Access** in their portal, confirms the full name and email on their account, optionally adds a phone number and writes a reason. The request is saved to `adminAppointments` as **pending**; the staff member's role is unchanged and registration never grants administrator rights.
+
+An existing administrator reviews it under **Staff management → Administrator appointments** and approves or rejects it with a comment. The reviewer must be a *different* administrator — neither the applicant nor the person who nominated them can decide the request. Approval runs in the `reviewAdministratorAppointment` Cloud Function in Firebase mode, sets the custom claim, notifies the applicant and writes an audit record. The same screen lists every administrator and lets an authorised administrator assign permissions, suspend access, restore it or revoke administrator rights (the last active administrator cannot be removed). Ordinary staff cannot approve requests, and the Firestore rules let a staff member read only their own request.
+
 ### The approval workflow
 
 1. A staff member (librarian or desk staff) fills in an ordinary form — add a book, edit a title, move a shelf, classify, upload a PDF, change policy.
@@ -152,7 +160,7 @@ Firestore collections (all timestamps are numeric epoch milliseconds, which keep
 | `digitalResources` | PDF metadata, `published`, `allowDownload`, storage path |
 | `activityLogs` | Append-only audit trail |
 | `changeRequests` | Approval Centre: type, target, `before`, `proposed`, reason, status, reviewer, comments |
-| `adminAppointments` | Administrator nominations and their second-administrator decision |
+| `adminAppointments` | Administrator requests: a staff member's self-request or an administrator's nomination, the reason, phone, status and the second administrator's decision |
 | `supportTickets` | Ticket number, category, reporter, conversation, status, assignee, attachment |
 | `settings` | `library` document (identity, policy, approval switches) and `supportCounter` (ticket numbers) |
 
@@ -166,7 +174,7 @@ A **book** is a title; a **copy** is the thing on the shelf. `TSS-FIC-0001-02` i
 ├── index.html                  Public landing page (search, stats, featured, notice)
 ├── about.html                  Public: mission, services, rules, opening hours
 ├── contact.html                Public: contact details and contact form
-├── staff/                      21 documents: sign-in, dashboard, catalogue, shelves,
+├── staff/                      22 documents: sign-in, dashboard, catalogue, shelves,
 │                               issue/return, borrowed and returned books, students,
 │                               reservations, requests, reports, notifications, support,
 │                               settings, my profile, book forms
@@ -200,7 +208,7 @@ A **book** is a title; a **copy** is the thing on the shelf. `TSS-FIC-0001-02` i
 │   │   ├── public/             Homepage catalogue preview and contact form
 │   │   ├── portal/             Page registry + guard + shell (page.js), links,
 │   │   │                       sign-in screens, scanner, support components
-│   │   └── views/              16 staff (incl. profile), 10 student and 2 admin-only views
+│   │   └── views/              18 staff (incl. profile and admin requests), 10 student and 2 admin-only views
 │   │                           (shared staff views serve the admin pages too)
 │   └── vendor/                 qrcode, jsQR, JsBarcode (MIT, vendored)
 ├── functions/                  Cloud Functions (accounts, reservations,
@@ -219,7 +227,7 @@ A **book** is a title; a **copy** is the thing on the shelf. `TSS-FIC-0001-02` i
 ## Testing
 
 ```bash
-npm test                  # 85 tests: data layer, features, governance, views, pages
+npm test                  # 90 tests: data layer, features, governance, views, pages
 npm run test:views        # DOM smoke tests only (jsdom)
 ```
 
@@ -227,7 +235,7 @@ The data-layer suite exercises the real services against the real IndexedDB back
 
 The governance suite drives the real approval workflow (queue → approve → applied, reject, self-review refusal, permission overrides, two-person appointments, last-administrator protection) and the support ticket lifecycle (numbering, privacy, replies, status changes, printable receipt data).
 
-The view suite renders all 16 staff views, all 10 student views and both administrator-only views with the demo dataset inside jsdom, catching import errors, template crashes and empty output, then drives the real search, filter and tab controls. The pages suite checks the multi-page structure itself: every registered page has an HTML document, every `data-page` is in the registry, every internal link and asset resolves on disk, every navigation item points at a real file, no page still uses the retired hash router, and the contact service validates before writing.
+The view suite renders all 18 staff views, all 10 student views and both administrator-only views with the demo dataset inside jsdom, catching import errors, template crashes and empty output, then drives the real search, filter and tab controls. The pages suite checks the multi-page structure itself: every registered page has an HTML document, every `data-page` is in the registry, every internal link and asset resolves on disk, every navigation item points at a real file, no page still uses the retired hash router, and the contact service validates before writing.
 
 The 15-point manual/automated checklist and its *actual* verified status is in [docs/CHECKLIST.md](docs/CHECKLIST.md) — no feature is claimed as verified just because it exists.
 
@@ -262,6 +270,8 @@ The page closes automatically once setup is complete. Passwords are held by Fire
 
 ## Public pages and the contact inbox
 
+**Library information is entered manually.** The school name and library name identify the installation, but the librarian's name, the shelf count, the library location, opening hours and other library information start **blank** in a live installation. An administrator completes them in **System Settings → School & library identity** and saves. Nothing is invented or filled in automatically; until it is saved the portal shows "Not recorded yet" and the settings screen shows a first-run reminder. Shelf names and descriptions are maintained on the Library Shelves page and summarised there.
+
 The landing page reads `books` and `settings/library` without signing in, so the catalogue preview, stock counters, featured titles and the school's public notice are real database values rather than typed-in copy. Copy records, loans, students and staff remain private. An administrator controls the notice and can switch the live counters off in **System Settings → School & library identity**; when the setting is off the homepage hides the counters and says so.
 
 Messages from `/contact.html` go through the `sendContactMessage` Cloud Function (rate-limited to three per email address per hour, validation on the server) into `contactMessages`. The support team reads and marks them in **Administrator → Support Tickets → Website messages**. The public form never claims success unless the write succeeded, and it never writes directly to Firestore.
@@ -283,7 +293,7 @@ The security model, what the rules enforce and the known limitations are documen
 
 ## Status
 
-Working and tested in demo mode (85 automated tests). The approval workflow, staff permissions, administrator appointments, support tickets, classification and settings information centre are implemented and exercised against the real demo services. Live Firebase deployment is pending the school's project credentials (see INSTALLATION); rules, indexes and the 18 Cloud Functions are written and syntax-checked but not yet deployed or emulator-tested.
+Working and tested in demo mode (90 automated tests). The approval workflow, staff permissions, administrator appointments, support tickets, classification and settings information centre are implemented and exercised against the real demo services. Live Firebase deployment is pending the school's project credentials (see INSTALLATION); rules, indexes and the 19 Cloud Functions are written and syntax-checked but not yet deployed or emulator-tested.
 
 "Recommended for You" is deliberately **not** presented as AI: it is a deterministic, explainable rule set (chosen interests, category popularity, the student's class and borrowing history), and every suggestion shows the reason it was picked.
 

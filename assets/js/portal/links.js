@@ -36,7 +36,8 @@ export const PAGE_FILES = {
     notifications: 'notifications.html',
     support: 'support.html',
     settings: 'settings.html',
-    profile: 'profile.html'
+    profile: 'profile.html',
+    'request-admin': 'request-admin.html'
   },
   admin: {
     dashboard: 'dashboard.html',

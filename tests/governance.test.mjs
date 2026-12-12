@@ -198,3 +198,72 @@ test('both portals expose the new governance and support routes', async () => {
   const settingsRoute = staffRoutes.find((route) => route.path === 'settings');
   assert.equal(settingsRoute.permission, 'settings.view');
 });
+
+test('a staff member can request administrator access without being promoted', async () => {
+  await repo.update('staff', deskStaff.uid, { role: 'library_staff', active: true, suspended: false });
+  const request = await adminSvc.requestAdministratorAccess(
+    { phone: '+233 24 111 2222', reason: 'I cover the library desk on Saturdays and need to approve staff changes.' },
+    deskStaff
+  );
+  assert.equal(request.status, 'pending');
+  assert.equal(request.selfRequested, true);
+  assert.equal(request.staffUid, deskStaff.uid);
+  assert.equal((await repo.get('staff', deskStaff.uid)).role, 'library_staff', 'the role is unchanged while pending');
+
+  await assert.rejects(
+    () => adminSvc.requestAdministratorAccess({ reason: 'A second request while the first is pending.' }, deskStaff),
+    /pending/i
+  );
+  await assert.rejects(
+    () => adminSvc.reviewAppointment(request.id, 'approve', 'Self approval attempt.', deskStaff),
+    /administrator|permission/i
+  );
+  await assert.rejects(
+    () => adminSvc.requestAdministratorAccess({ reason: 'Administrators do not need to request access.' }, admin),
+    /already an administrator/i
+  );
+  await assert.rejects(
+    () => adminSvc.requestAdministratorAccess({ reason: 'short' }, deskStaff),
+    /at least 8/i
+  );
+});
+
+test('only a different administrator can approve an access request, and the decision is audited', async () => {
+  const pending = (await adminSvc.listAppointments({ status: 'pending' }))
+    .find((row) => row.staffUid === deskStaff.uid && row.selfRequested);
+  assert.ok(pending, 'the pending self-request exists');
+
+  await repo.update('staff', librarian.uid, { role: 'super_admin' });
+  const secondAdmin = { uid: librarian.uid, name: librarian.name, role: 'super_admin' };
+  const approved = await adminSvc.reviewAppointment(pending.id, 'approve', 'Approved — Saturday cover confirmed.', secondAdmin);
+  assert.equal(approved.status, 'approved');
+  assert.equal(approved.reviewedByUid, secondAdmin.uid);
+  assert.equal((await repo.get('staff', deskStaff.uid)).role, 'super_admin');
+
+  const mine = await adminSvc.listMyAdministratorRequests(deskStaff.uid);
+  assert.ok(mine.some((row) => row.id === pending.id && row.status === 'approved'));
+
+  await adminSvc.demoteAdministrator(deskStaff.uid, secondAdmin);
+  await repo.update('staff', librarian.uid, { role: 'librarian' });
+});
+
+test('library information is recorded manually and saved', async () => {
+  assert.equal(settingsSvc.DEFAULT_SETTINGS.librarianName, '', 'librarian name is not pre-filled');
+  assert.equal(settingsSvc.DEFAULT_SETTINGS.shelfCount, null, 'shelf count is not pre-filled');
+  assert.equal(settingsSvc.DEFAULT_SETTINGS.address, '', 'location is not pre-filled');
+  assert.equal(settingsSvc.DEFAULT_SETTINGS.weeklyOpeningHours, '', 'opening hours are not pre-filled');
+
+  await settingsSvc.saveSettings({
+    librarianName: 'Ms. Adjoa Mensah',
+    shelfCount: 7,
+    address: 'Block C, Tema Secondary School, Community 11, Tema',
+    weeklyOpeningHours: 'Monday – Friday, 7:30 am – 4:30 pm',
+    libraryNotes: 'Six subject shelves and one reference shelf.'
+  }, admin);
+  const saved = await settingsSvc.getSettings(true);
+  assert.equal(saved.librarianName, 'Ms. Adjoa Mensah');
+  assert.equal(saved.shelfCount, 7);
+  assert.equal(saved.address, 'Block C, Tema Secondary School, Community 11, Tema');
+  assert.equal(saved.weeklyOpeningHours, 'Monday – Friday, 7:30 am – 4:30 pm');
+  assert.equal(saved.libraryNotes, 'Six subject shelves and one reference shelf.');
+});

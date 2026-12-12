@@ -92,7 +92,8 @@ const STAFF_VIEWS = [
   ['staff', './views/staff/staff.js', {}],
   ['support', './views/staff/support.js', {}],
   ['settings', './views/staff/settings.js', {}],
-  ['profile', './views/staff/profile.js', {}]
+  ['profile', './views/staff/profile.js', {}],
+  ['request-admin', './views/staff/request-admin.js', {}]
 ];
 
 for (const [name, file, extra] of STAFF_VIEWS) {
@@ -235,4 +236,17 @@ test('approval centre lists requests and switches tabs', async () => {
   approved.dispatchEvent(new window.MouseEvent('click', { bubbles: true }));
   await wait(150);
   assert.ok(approved.classList.contains('is-active'), 'clicked tab becomes active');
+});
+
+test('request-admin page shows the access request form to ordinary staff', async () => {
+  const { auth } = await import('../assets/js/core/auth.js');
+  const desk = await auth.signInStaff('efua.danso@tss.edu.gh', 'staff2026');
+  const ctx = makeCtx(desk, 'staff');
+  const { html } = await renderView('../assets/js/views/staff/request-admin.js', ctx);
+  assert.match(html, /Request administrator access/i);
+  assert.match(html, /id="admin-request-form"/);
+  assert.match(html, /Full name/);
+  assert.match(html, /Phone number \(optional\)/);
+  assert.match(html, /Reason for requesting administrator access/);
+  assert.match(html, /never grants administrator rights/i);
 });

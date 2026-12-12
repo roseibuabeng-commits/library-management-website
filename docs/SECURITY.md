@@ -46,7 +46,7 @@ are limited to their own contact fields.
 | `activityLogs` | managers | append-only, `actorUid` must be the caller |
 | `settings` | signed in | Super Admin only |
 | `changeRequests` | the requester and reviewers | **nobody** — Cloud Functions only |
-| `adminAppointments` | any active staff | **nobody** — Cloud Functions only |
+| `adminAppointments` | the requester and administrators | **nobody** — Cloud Functions only |
 | `supportTickets` | the reporter, or the support team | **nobody** — Cloud Functions only |
 
 There is **no** `allow read, write: if true` anywhere, and unmatched paths are
@@ -83,9 +83,13 @@ browser:
   applies the proposal server-side, and records the reviewer, comment and result.
   If applying fails, the request is rejected with the failure — an approval never
   reports success for a change that did not happen.
-* `adminAppointments` follow the same shape: one administrator nominates, a
-  different one approves, and the role change happens in the function with an
-  updated custom claim.
+* `adminAppointments` follow the same shape: a staff member requests access (or
+  an administrator nominates them), a **different** administrator approves, and
+  the role change happens in the function with an updated custom claim.
+  `requestAdministratorAccess` refuses an existing administrator, an inactive
+  account or a duplicate pending request; ordinary staff cannot approve.
+  Firestore rules let a staff member read only their own request, so a browser
+  cannot approve itself or rewrite the status.
 * `updateStaffPermissions` accepts only the 29 known permission keys and refuses
   to edit the caller's own account or an existing administrator.
 

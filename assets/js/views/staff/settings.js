@@ -104,7 +104,8 @@ export async function render(container, ctx) {
   }
 
   /* --------------------------------------------------------------- SCHOOL */
-  function renderSchool() {
+  async function renderSchool() {
+    const shelves = await repo.list('shelves', {}).catch(() => []);
     const f = (name, label, value, opts = {}) => `
       <div class="field ${opts.span ? 'span-2' : ''}">
         <label for="set-${name}">${esc(label)}</label>
@@ -116,15 +117,24 @@ export async function render(container, ctx) {
       <form class="card" id="school-form">
         <div class="card-header"><h2>School &amp; library identity</h2><span class="small muted">Shown on both portals, printed reports and receipts</span></div>
         <div class="card-body">
+          ${!settings.librarianName && !settings.address && !settings.weeklyOpeningHours ? `
+            <div class="alert alert-info" style="margin-bottom:1rem">${icon('info')}<div><strong>Library information has not been entered yet.</strong> Complete the school, library and contact details below and save them. Nothing is filled in for you.</div></div>` : ''}
           <div class="form-grid">
-            ${f('schoolName', 'Institution name', settings.schoolName)}
+            ${f('schoolName', 'School name', settings.schoolName)}
             ${f('libraryName', 'Library name', settings.libraryName)}
+            ${f('librarianName', 'Librarian’s name', settings.librarianName, { hint: 'Entered by the school; leave blank if the post is vacant.' })}
+            ${f('shelfCount', 'Number of shelves', settings.shelfCount ?? '', { type: 'number', hint: 'The manual count. The Shelves page shows the shelves actually recorded.' })}
             ${f('motto', 'School motto', settings.motto, { span: true })}
-            ${f('address', 'School / library location', settings.address, { span: true })}
+            ${f('address', 'Library location / address', settings.address, { span: true })}
             ${f('phone', 'Library contact number', settings.phone)}
             ${f('email', 'Official library email', settings.email, { type: 'email' })}
             ${f('academicYear', 'Academic year', settings.academicYear)}
-            ${f('weeklyOpeningHours', 'Library opening hours', settings.weeklyOpeningHours)}
+            ${f('weeklyOpeningHours', 'Library opening hours', settings.weeklyOpeningHours, { hint: 'e.g. Monday – Friday 8:00 am – 5:00 pm.' })}
+            <div class="field span-2">
+              <label for="set-libraryNotes">Other library information</label>
+              <textarea class="textarea" id="set-libraryNotes" name="libraryNotes" rows="3" ${canManage ? '' : 'disabled'} placeholder="Reading-room rules, membership notes, holiday arrangements…">${esc(settings.libraryNotes || '')}</textarea>
+              <span class="hint">Free text shown in the staff and student portals. Shelf names and descriptions are edited on the <a href="${pageHref('shelves')}">Library Shelves</a> page.</span>
+            </div>
           </div>
           <div class="row-between mt-2" style="gap:.5rem;flex-wrap:wrap">
             <span class="hint">Contact details appear on the public site footer and printed reports.</span>
@@ -143,6 +153,25 @@ export async function render(container, ctx) {
       </form>
 
       <div class="card mt-3">
+        <div class="card-header">
+          <h2>Shelf names &amp; descriptions</h2>
+          <a class="link small" href="${pageHref('shelves')}">Manage shelves</a>
+        </div>
+        <div class="card-body tight">
+          <p class="hint" style="padding:.75rem 1rem 0">These are the shelves recorded in the catalogue. Rename a shelf or change its description and exact location on the Library Shelves page; the count above is the administrator's manual figure.</p>
+          ${shelves.length ? `<div class="table-wrap"><table class="table table-compact">
+            <thead><tr><th>Shelf</th><th>Code</th><th>Description</th><th>Exact location</th></tr></thead>
+            <tbody>${shelves.map((shelf) => `<tr>
+              <td class="strong">${esc(shelf.name)}</td>
+              <td class="mono small">${esc(shelf.code || '')}</td>
+              <td class="small">${esc(shelf.description || 'No description')}</td>
+              <td class="small">${esc(shelf.location || 'Not recorded')}</td>
+            </tr>`).join('')}</tbody>
+          </table></div>` : `<p class="small muted" style="padding:.5rem 1rem 1rem">No shelves have been recorded yet. Add them on the Library Shelves page.</p>`}
+        </div>
+      </div>
+
+      <div class="card mt-3">
         <div class="card-header"><h2>Library policies at a glance</h2><a class="link" href="#" data-tab-link="policies">Edit policies</a></div>
         <div class="card-body">
           <dl class="detail-list">
@@ -159,10 +188,18 @@ export async function render(container, ctx) {
       e.preventDefault();
       const form = e.currentTarget;
       const values = Object.fromEntries(new FormData(form).entries());
+      const shelfCount = values.shelfCount === '' ? null : num(values.shelfCount);
+      if (shelfCount !== null && (!Number.isFinite(shelfCount) || shelfCount < 0)) {
+        toast('Enter the number of shelves as a whole number, or leave it blank.', 'error');
+        return;
+      }
       try {
         await applySettings({
           schoolName: values.schoolName,
           libraryName: values.libraryName,
+          librarianName: (values.librarianName || '').trim(),
+          shelfCount,
+          libraryNotes: (values.libraryNotes || '').trim(),
           motto: values.motto,
           address: values.address,
           phone: values.phone,
@@ -334,6 +371,8 @@ export async function render(container, ctx) {
       <form class="card" id="policy-form">
         <div class="card-header"><h2>Borrowing, returns and reservations</h2><span class="small muted">Applied to every new loan and reservation</span></div>
         <div class="card-body">
+          ${!settings.librarianName && !settings.address && !settings.weeklyOpeningHours ? `
+            <div class="alert alert-info" style="margin-bottom:1rem">${icon('info')}<div><strong>Library information has not been entered yet.</strong> Complete the school, library and contact details below and save them. Nothing is filled in for you.</div></div>` : ''}
           <div class="form-grid">
             ${numberField('maxBooksPerStudent', 'Maximum books per student', settings.maxBooksPerStudent, 1, 20, 'Enforced when issuing, inside the loan transaction.')}
             ${numberField('loanDurationDays', 'Borrowing duration (days)', settings.loanDurationDays, 1, 90)}

@@ -166,16 +166,23 @@ export async function render(container, ctx) {
         <td><div class="cell-user">${avatar(admin.fullName, 'sm')}<div><span class="row-title">${esc(admin.fullName)}</span><span class="row-sub">${esc(admin.staffId || '')} · ${esc(admin.email)}</span></div></div></td>
         <td>${badge('Administrator', 'navy')}</td>
         <td class="small">${admin.promotedAt ? esc(formatDate(admin.promotedAt)) : 'Original administrator'}</td>
-        <td>${admin.id === user.uid ? '<span class="small muted">Current session</span>' : badge(admin.active === false ? 'Inactive' : 'Active', admin.active === false ? 'default' : 'green')}</td>
+        <td>${admin.id === user.uid ? '<span class="small muted">Current session</span>' : badge(admin.active === false ? 'Suspended' : 'Active', admin.active === false ? 'default' : 'green')}</td>
+        <td class="actions">${admin.id === user.uid ? '<span class="small muted">—</span>' : `
+          <div class="row" style="justify-content:flex-end;gap:.3rem;flex-wrap:wrap">
+            ${admin.active === false
+              ? `<button type="button" class="btn btn-secondary btn-sm" data-admin-restore="${esc(admin.id)}">Restore</button>`
+              : `<button type="button" class="btn btn-secondary btn-sm" data-admin-suspend="${esc(admin.id)}">Suspend</button>`}
+            <button type="button" class="btn btn-danger btn-sm" data-admin-demote="${esc(admin.id)}">Revoke admin</button>
+          </div>`}</td>
       </tr>`).join('');
 
     panel.innerHTML = `
       <div class="card card-flat mb-3">
-        <div class="card-header"><h2>Administrators</h2><span class="small muted">${admins.length} account${admins.length === 1 ? '' : 's'}</span></div>
+        <div class="card-header"><h2>Administrators</h2><span class="small muted">${admins.length} account${admins.length === 1 ? '' : 's'} · administrators hold the full permission set</span></div>
         <div class="table-wrap">
           <table class="table table-compact">
-            <thead><tr><th>Administrator</th><th>Role</th><th>Appointed</th><th>Status</th></tr></thead>
-            <tbody>${adminRows || '<tr><td colspan="4" class="small muted">No administrators found.</td></tr>'}</tbody>
+            <thead><tr><th>Administrator</th><th>Role</th><th>Appointed</th><th>Status</th><th class="actions">Manage access</th></tr></thead>
+            <tbody>${adminRows || '<tr><td colspan="5" class="small muted">No administrators found.</td></tr>'}</tbody>
           </table>
         </div>
       </div>
@@ -184,17 +191,18 @@ export async function render(container, ctx) {
         <div class="card-header"><h2>Appointment requests</h2><span class="small muted">A different administrator must approve each appointment.</span></div>
         ${appointments.length ? `<div class="table-wrap">
           <table class="table">
-            <thead><tr><th>Staff member</th><th>Nominated by</th><th>Reason</th><th>Status</th><th class="actions">Decision</th></tr></thead>
+            <thead><tr><th>Applicant</th><th>Submitted by</th><th>Reason</th><th>Status</th><th class="actions">Decision</th></tr></thead>
             <tbody>${appointments.map((apt) => {
               const tone = { pending: 'amber', approved: 'green', rejected: 'red' }[apt.status] || 'default';
-              const canDecide = apt.status === 'pending' && apt.staffUid !== user.uid;
+              const ownRequest = apt.staffUid === user.uid || apt.requestedByUid === user.uid;
+              const canDecide = apt.status === 'pending' && !ownRequest;
               return `<tr>
-                <td><span class="row-title">${esc(apt.staffName)}</span><span class="row-sub">${esc(apt.staffEmail || '')}</span></td>
-                <td class="small">${esc(apt.requestedByName)}<br><span class="row-sub">${esc(relativeTime(apt.createdAt))}</span></td>
+                <td><span class="row-title">${esc(apt.staffName)}</span><span class="row-sub">${esc(apt.staffEmail || '')}${apt.staffPhone ? ` · ${esc(apt.staffPhone)}` : ''}</span></td>
+                <td class="small">${apt.selfRequested ? 'Self-requested' : esc(apt.requestedByName)}<br><span class="row-sub">${esc(relativeTime(apt.createdAt))}</span></td>
                 <td class="small">${esc(truncate(apt.reason, 60))}</td>
                 <td>${badge(apt.status, tone)}${apt.reviewedByName ? `<div class="row-sub">${esc(apt.reviewedByName)} · ${esc(formatDate(apt.reviewedAt))}</div>` : ''}</td>
                 <td class="actions">
-                  ${canDecide ? `<div class="row" style="justify-content:flex-end;gap:.3rem">
+                  ${apt.status === 'pending' && ownRequest ? '<span class="small muted">Awaiting another administrator</span>' : canDecide ? `<div class="row" style="justify-content:flex-end;gap:.3rem">
                     <button type="button" class="btn btn-secondary btn-sm" data-apt-reject="${esc(apt.id)}">Reject</button>
                     <button type="button" class="btn btn-primary btn-sm" data-apt-approve="${esc(apt.id)}">Approve</button>
                   </div>` : '<span class="small muted">—</span>'}
@@ -202,20 +210,23 @@ export async function render(container, ctx) {
               </tr>`;
             }).join('')}</tbody>
           </table>
-        </div>` : emptyState({ iconName: 'shield', title: 'No appointment requests', message: 'Nominate a staff member from the accounts tab to add another administrator.' })}
+        </div>` : emptyState({ iconName: 'shield', title: 'No administrator requests', message: 'Staff can request administrator access from their own portal; you can also nominate someone from the Staff accounts tab.' })}
       </div>`;
 
     panel.querySelectorAll('[data-apt-approve]').forEach((btn) => btn.addEventListener('click', () => decideAppointment(btn.dataset.aptApprove, 'approve')));
     panel.querySelectorAll('[data-apt-reject]').forEach((btn) => btn.addEventListener('click', () => decideAppointment(btn.dataset.aptReject, 'reject')));
+    panel.querySelectorAll('[data-admin-suspend]').forEach((btn) => btn.addEventListener('click', () => suspend(admins.find((a) => a.id === btn.dataset.adminSuspend))));
+    panel.querySelectorAll('[data-admin-restore]').forEach((btn) => btn.addEventListener('click', () => restore(admins.find((a) => a.id === btn.dataset.adminRestore))));
+    panel.querySelectorAll('[data-admin-demote]').forEach((btn) => btn.addEventListener('click', () => demote(admins.find((a) => a.id === btn.dataset.adminDemote))));
   }
 
   function decideAppointment(id, decision) {
     const modal = openModal({
-      title: decision === 'approve' ? 'Approve administrator appointment' : 'Reject administrator appointment',
+      title: decision === 'approve' ? 'Approve administrator access' : 'Reject administrator request',
       body: `
         <p class="small">${decision === 'approve'
-          ? 'The staff member immediately receives full administrator privileges. The decision is recorded with your name and the time.'
-          : 'The nomination is closed. The staff member keeps their current role.'}</p>
+          ? 'The applicant immediately receives full administrator privileges. The decision and your name are recorded in the audit log.'
+          : 'The request is closed. The staff member keeps their current role and can submit a new request later.'}</p>
         <div class="field">
           <label for="apt-comment">Comment${decision === 'reject' ? ' (required)' : ''}</label>
           <textarea class="textarea" id="apt-comment" rows="3" placeholder="Note for the record."></textarea>

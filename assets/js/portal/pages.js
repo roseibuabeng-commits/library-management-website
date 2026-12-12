@@ -23,7 +23,8 @@ const staffViews = {
   staff: () => import('../views/staff/staff.js'),
   support: () => import('../views/staff/support.js'),
   settings: () => import('../views/staff/settings.js'),
-  profile: () => import('../views/staff/profile.js')
+  profile: () => import('../views/staff/profile.js'),
+  requestAdmin: () => import('../views/staff/request-admin.js')
 };
 
 const studentViews = {
@@ -67,7 +68,8 @@ export const PAGES = {
     notifications: { title: 'Notifications', permission: 'notifications.view', module: staffViews.notifications },
     support: { title: 'Help & Support', permission: 'support.create', module: staffViews.support },
     settings: { title: 'Settings', permission: 'settings.view', module: staffViews.settings },
-    profile: { title: 'My Profile', permission: 'profile.edit', module: staffViews.profile }
+    profile: { title: 'My Profile', permission: 'profile.edit', module: staffViews.profile },
+    'request-admin': { title: 'Request Administrator Access', permission: 'dashboard.view', module: staffViews.requestAdmin }
   },
 
   admin: {
@@ -149,7 +151,8 @@ export const NAV = {
       { id: 'support', label: 'Help & Support', icon: 'help', file: 'support.html', permission: 'support.create' }
     ] },
     { label: 'Account', items: [
-      { id: 'profile', label: 'My Profile', icon: 'user', file: 'profile.html', permission: 'profile.edit' }
+      { id: 'profile', label: 'My Profile', icon: 'user', file: 'profile.html', permission: 'profile.edit' },
+      { id: 'request-admin', label: 'Request Admin Access', icon: 'shield', file: 'request-admin.html', permission: 'dashboard.view' }
     ] }
   ],
 

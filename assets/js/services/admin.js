@@ -111,6 +111,68 @@ export async function requestAppointment({ staffUid, reason }, actor) {
   return record;
 }
 
+/**
+ * A staff member asks to become an administrator. The request is stored as a
+ * pending appointment; only a *different* administrator can approve it, and
+ * approval is the only path that grants the role (never registration).
+ */
+export async function requestAdministratorAccess({ phone = '', reason }, actor) {
+  if (!actor || !actor.uid) throw new Error('Sign in to request administrator access.');
+  if (isAdministrator(actor)) throw new Error('You are already an administrator.');
+  const text = String(reason || '').trim();
+  if (text.length < 8) throw new Error('Explain why you need administrator access (at least 8 characters).');
+  const cleanPhone = String(phone || '').trim();
+  if (cleanPhone && !/^[+0-9 ()-]{7,20}$/.test(cleanPhone)) throw new Error('Enter a valid phone number, or leave it blank.');
+
+  if (!isDemoMode) {
+    // The callable re-checks for an existing pending request server-side, so a
+    // staff member never needs to read other people's appointment records.
+    return callFunction('requestAdministratorAccess', { phone: cleanPhone, reason: text });
+  }
+
+  const existing = await listAppointments({ status: 'pending' });
+  if (existing.some((row) => row.staffUid === actor.uid)) {
+    throw new Error('You already have a pending administrator request.');
+  }
+
+  const staff = await repo.get('staff', actor.uid).catch(() => null);
+  const record = {
+    id: uid('apt_'),
+    staffUid: actor.uid,
+    staffName: staff?.fullName || actor.fullName || actor.name || '',
+    staffEmail: staff?.email || actor.email || '',
+    staffPhone: cleanPhone,
+    staffRole: actor.role,
+    requestedByUid: actor.uid,
+    requestedByName: staff?.fullName || actor.fullName || actor.name || '',
+    selfRequested: true,
+    reason: text,
+    status: 'pending',
+    reviewedByUid: null,
+    reviewedByName: null,
+    reviewedAt: null,
+    reviewComments: '',
+    createdAt: now()
+  };
+  await repo.create('adminAppointments', record, record.id);
+  await notifyAdministrators({
+    title: 'Administrator access requested',
+    message: `${record.staffName} has requested administrator access.`,
+    link: '/admin/admin-appointments.html'
+  });
+  await logActivity({
+    actor, action: 'admin.request', entityType: 'adminAppointment', entityId: record.id,
+    details: `Requested administrator access: ${text}`, result: 'pending', requestId: record.id
+  });
+  return record;
+}
+
+/** The signed-in staff member's own administrator requests. */
+export async function listMyAdministratorRequests(uidValue) {
+  const rows = await repo.list('adminAppointments', { where: [['staffUid', '==', uidValue]] });
+  return sortBy(rows, 'createdAt', 'desc');
+}
+
 async function notifyAdministrators(payload) {
   const staff = await repo.list('staff', {}).catch(() => []);
   const admins = staff.filter((s) => s.role === 'super_admin' && s.active !== false && s.suspended !== true);

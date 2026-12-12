@@ -247,8 +247,13 @@ service cloud.firestore {
     }
 
     /* ------------------------------------------------ administrator appointments */
+    // Administrator requests/appointments. A staff member may read only their
+    // own request; administrators read all. Only Cloud Functions write here, so
+    // no client can approve itself or change a role directly.
     match /adminAppointments/{appointmentId} {
-      allow read: if isStaff();
+      allow read: if isSuperAdmin()
+        || (isStaff() && (resource.data.staffUid == request.auth.uid
+          || resource.data.requestedByUid == request.auth.uid));
       allow create, update, delete: if false;
     }
 

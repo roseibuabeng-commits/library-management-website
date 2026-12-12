@@ -7,7 +7,7 @@ exists and is syntax-checked but has not been executed in a Firebase project or
 emulator; "Not exercised" means it needs a real browser, camera or printer.
 
 ```bash
-npm test          # 85 tests, all passing
+npm test          # 90 tests, all passing
 npm run test:views
 ```
 
@@ -71,7 +71,9 @@ npm run test:views
 | 9 | Contact / report a problem: 11 categories, statuses, printable receipt, privacy | **Pass (automated) + rendered** | `a student ticket is numbered, private and resolvable`, `support tickets reject invalid input`. **Printing was not exercised.** |
 | 10 | Activity monitoring (who did what, exportable) | **Rendered + automated** | `activity log records operations`; staff management audit tab with CSV export. **Browser download not exercised.** |
 | 11 | Database architecture for the new records | **Done** | `changeRequests`, `adminAppointments`, `supportTickets`, `settings/supportCounter`; indexes and rules written |
-| 12 | Rules updated for the new collections and tighter catalogue writes | **Written, not run** | `changeRequests`/`adminAppointments`/`supportTickets` are read-only to clients; books/shelves/digital/settings writes are Super Admin only |
+| 12 | Rules updated for the new collections and tighter catalogue writes | **Written, not run** | `changeRequests`/`adminAppointments`/`supportTickets` are read-only to clients; a staff member may read only their own administrator request; books/shelves/digital/settings writes are Super Admin only |
+| 12a | Manual library information | **Done** | Librarian name, shelf count, location, opening hours and notes start blank and are saved by the administrator in Settings |
+| 12b | Request Administrator Access | **Done (demo)** | Staff request form, pending status, administrator-only approval/rejection, permissions, suspension, restoration and revocation, audited; Cloud Function and rules written |
 | 13 | Cloud Functions for the new operations | **Written, not run** | 7 new callables (15 total); `node --check` passes |
 | 14 | Tests for the new workflows | **Done** | 12 governance tests added; 85 total |
 | 15 | Documentation of deployment steps and limits | **Done** | README, INSTALLATION, SECURITY, this file |
