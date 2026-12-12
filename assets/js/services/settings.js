@@ -1,10 +1,13 @@
 /**
- * Library policy settings (single Firestore document: settings/library).
- * Cached in memory; every workflow reads its limits from here so that changes
- * made in System Settings take effect immediately.
+ * Library information stored in one local settings document (`settings/library`).
+ *
+ * Every value starts blank. The administrator enters the school's own details
+ * and saves them; nothing is invented or filled in automatically.
  */
 import { repo } from '../core/db.js';
+import { can } from '../core/permissions.js';
 import { now } from '../core/util.js';
+import { logActivity } from './activity.js';
 
 export const SETTINGS_ID = 'library';
 
@@ -15,59 +18,24 @@ export const DEFAULT_SETTINGS = {
   librarianName: '',
   shelfCount: null,
   libraryNotes: '',
-  motto: 'Knowledge, Discipline, Service',
+  motto: '',
   address: '',
   phone: '',
-  email: '',
-  academicYear: '2025/2026',
-  maxBooksPerStudent: 3,
-  loanDurationDays: 14,
-  maxRenewals: 1,
-  renewalExtensionDays: 7,
-  reservationLimit: 2,
-  reservationHoldDays: 3,
-  blockOverdueBorrowers: true,
-  allowStudentSelfRegistration: true,
-  requireStaffApprovalForStudents: false,
-  notifyOnReservationReady: true,
-  notifyOverdueDaysBefore: 2,
-  digitalAllowDownloadDefault: true,
-  digitalMaxFileSizeMb: 25,
+  email: 'tsslibrarymanagement@gmail.com',
+  academicYear: '',
   weeklyOpeningHours: '',
-  // Library policies written out for readers and staff.
-  returnPolicy: 'Return books to the circulation desk by the due date. Books may be returned during library hours; the desk scans the copy label and stamps the return.',
-  overduePolicy: 'Overdue borrowers are notified and cannot borrow again until the book is returned. Repeated lateness is reported to the form tutor.',
-  lostDamagedPolicy: 'A lost or damaged copy must be reported immediately. The borrower replaces the copy or pays its current value; the record is marked lost or damaged.',
-  approvalRequiredFor: {
-    bookAdd: true, bookEdit: true, copyCount: true, shelfMove: true,
-    bookArchive: true, classification: true, digital: true, settings: true
-  },
-  approvalNotifyReviewers: true,
-  // Public homepage controls (approved for publication by the school).
-  publicStatistics: true,
-  publicAnnouncement: '',
   updatedAt: null,
   updatedBy: null
 };
 
-/** Fields a Super Admin may change through System Settings. */
 export const EDITABLE_SETTING_FIELDS = [
   'schoolName', 'libraryName', 'librarianName', 'shelfCount', 'libraryNotes',
-  'motto', 'address', 'phone', 'email', 'academicYear',
-  'maxBooksPerStudent', 'loanDurationDays', 'maxRenewals', 'renewalExtensionDays',
-  'reservationLimit', 'reservationHoldDays', 'blockOverdueBorrowers',
-  'allowStudentSelfRegistration', 'requireStaffApprovalForStudents',
-  'notifyOnReservationReady', 'notifyOverdueDaysBefore',
-  'digitalAllowDownloadDefault', 'digitalMaxFileSizeMb', 'weeklyOpeningHours',
-  'returnPolicy', 'overduePolicy', 'lostDamagedPolicy',
-  'approvalRequiredFor', 'approvalNotifyReviewers',
-  'publicStatistics', 'publicAnnouncement'
+  'motto', 'address', 'phone', 'email', 'academicYear', 'weeklyOpeningHours'
 ];
 
 let cache = null;
 let inFlight = null;
 
-/** @returns {Promise<typeof DEFAULT_SETTINGS>} */
 export async function getSettings(force = false) {
   if (cache && !force) return cache;
   if (inFlight) return inFlight;
@@ -76,7 +44,7 @@ export async function getSettings(force = false) {
       const doc = await repo.get('settings', SETTINGS_ID);
       cache = { ...DEFAULT_SETTINGS, ...(doc || {}) };
     } catch (err) {
-      console.warn('[tss] could not load settings, using defaults', err);
+      console.warn('[tss] could not load library settings, using blanks', err);
       cache = { ...DEFAULT_SETTINGS };
     }
     return cache;
@@ -89,6 +57,9 @@ export function cachedSettings() {
 }
 
 export async function saveSettings(patch, actor) {
+  if (actor && !can(actor, 'settings.manage')) {
+    throw new Error('Only an administrator can change the library information.');
+  }
   const clean = {};
   for (const key of EDITABLE_SETTING_FIELDS) {
     if (Object.prototype.hasOwnProperty.call(patch, key)) clean[key] = patch[key];
@@ -102,21 +73,9 @@ export async function saveSettings(patch, actor) {
     await repo.create('settings', { ...DEFAULT_SETTINGS, ...clean }, SETTINGS_ID);
   }
   cache = { ...(cache || DEFAULT_SETTINGS), ...clean };
+  await logActivity({
+    actor, action: 'settings.update', entityType: 'settings', entityId: SETTINGS_ID,
+    details: `Updated library information (${Object.keys(clean).filter((key) => !key.startsWith('updated') && key !== 'updatedBy').join(', ')})`
+  }).catch(() => {});
   return cache;
-}
-
-/** Policy object used by circulation and reservation rules. */
-export function policyFromSettings(settings = cachedSettings()) {
-  return {
-    maxBooksPerStudent: Number(settings.maxBooksPerStudent) || 3,
-    loanDurationDays: Number(settings.loanDurationDays) || 14,
-    maxRenewals: Number(settings.maxRenewals) || 0,
-    renewalExtensionDays: Number(settings.renewalExtensionDays) || 7,
-    reservationLimit: Number(settings.reservationLimit) || 2,
-    reservationHoldDays: Number(settings.reservationHoldDays) || 3,
-    blockOverdueBorrowers: settings.blockOverdueBorrowers !== false,
-    notifyOverdueDaysBefore: Number(settings.notifyOverdueDaysBefore) || 2,
-    digitalAllowDownloadDefault: settings.digitalAllowDownloadDefault !== false,
-    digitalMaxFileSizeMb: Number(settings.digitalMaxFileSizeMb) || 25
-  };
 }

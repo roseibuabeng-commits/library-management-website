@@ -1,7 +1,7 @@
 {
   "name": "tss-library",
-  "version": "1.0.0",
-  "description": "TSS Library \u2014 Library Management System for Tema Secondary School, Ghana",
+  "version": "3.0.0",
+  "description": "TSS Library \u2014 offline library book-record system for Tema Secondary School, Ghana",
   "private": true,
   "type": "module",
   "scripts": {
@@ -13,16 +13,16 @@
   },
   "keywords": [
     "library",
-    "firebase",
+    "offline",
+    "indexeddb",
     "school",
     "ghana",
-    "tema"
+    "inventory"
   ],
   "author": "Tema Secondary School",
   "license": "MIT",
   "dependencies": {
     "jsbarcode": "^3.12.3",
-    "jsqr": "^1.4.0",
     "qrcode": "^1.5.4"
   },
   "devDependencies": {

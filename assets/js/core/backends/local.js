@@ -1,18 +1,15 @@
 /**
- * LOCAL DEMO BACKEND (IndexedDB)
+ * OFFLINE BACKEND (IndexedDB)
  * ---------------------------------------------------------------------------
- * Implements exactly the same repository contract as the Firestore backend so
- * every screen, service and business rule can be exercised without a Firebase
- * project. It is used only while `firebase-config.js` still contains
- * placeholders. Data lives in the browser; it is NOT a production database.
+ * Every record is stored in the browser's IndexedDB on this computer. The
+ * application never contacts a server. A manual backup exports the same data as
+ * a JSON file, and restoration replaces the local database from that file.
  */
 import { idb } from '../idb.js';
 import { uid, now } from '../util.js';
 
 const COLLECTIONS = [
-  'staff', 'students', 'studentIds', 'books', 'bookCopies', 'shelves', 'loans', 'reservations',
-  'notifications', 'digitalResources', 'activityLogs', 'changeRequests', 'adminAppointments',
-  'supportTickets', 'contactMessages', 'settings'
+  'staff', 'books', 'bookCopies', 'shelves', 'activityLogs', 'adminAppointments', 'settings'
 ];
 
 function matchesOp(docValue, op, value) {
@@ -119,8 +116,8 @@ export class LocalBackend {
   }
 
   /**
-   * Serialised read-modify-write block. Mirrors Firestore's runTransaction
-   * semantics closely enough that service code is identical for both backends.
+   * Serialised read-modify-write block, so two services cannot interleave their
+   * writes against the same local records.
    */
   transaction(fn) {
     const run = this._lock.then(async () => {
@@ -223,27 +220,34 @@ export class LocalBackend {
   }
 
   async exportSnapshot() {
-    const snapshot = { exportedAt: now(), mode: 'local', collections: {} };
+    const snapshot = { exportedAt: now(), mode: 'local', collections: {}, accounts: [] };
     for (const coll of COLLECTIONS) {
       snapshot.collections[coll] = await this.list(coll);
     }
-    const settings = await this.list('settings');
-    snapshot.collections.settings = settings;
+    snapshot.accounts = await this.listAccounts();
     return snapshot;
   }
 
+  /** Replace (not merge) the local database with the supplied backup. */
   async importSnapshot(snapshot) {
+    await idb.clear('docs');
+    this.collections = new Map();
     for (const [coll, records] of Object.entries(snapshot.collections || {})) {
       const map = new Map();
       const docs = [];
-      for (const record of records) {
+      for (const record of records || []) {
         const { id, ...data } = record;
         const docId = id || uid();
         map.set(docId, { ...data, id: docId });
         docs.push({ pk: `${coll}/${docId}`, coll, id: docId, data: { ...data, id: docId } });
       }
       this.collections.set(coll, map);
-      await idb.putMany('docs', docs);
+      if (docs.length) await idb.putMany('docs', docs);
     }
+    await idb.clear('accounts');
+    if (Array.isArray(snapshot.accounts) && snapshot.accounts.length) {
+      await idb.putMany('accounts', snapshot.accounts);
+    }
+    await idb.put('meta', { key: 'seed', value: 'restored', restoredAt: now() });
   }
 }

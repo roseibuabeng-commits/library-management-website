@@ -1,67 +1,44 @@
 /**
- * Activity log — an append-only audit trail of administrative and circulation
- * operations. Firestore rules make this collection write-once and
- * staff-readable only.
+ * Activity log — an append-only audit trail of inventory, account and
+ * administrator decisions, stored locally with the library records.
  */
 import { repo } from '../core/db.js';
 import { now, uid } from '../core/util.js';
 
 export const ACTIVITY_ACTIONS = {
-  'loan.issue': 'Book issued',
-  'loan.return': 'Book returned',
-  'loan.renew': 'Loan renewed',
-  'loan.overdue': 'Loan overdue',
-  'copy.lost': 'Copy marked lost',
-  'copy.damaged': 'Copy marked damaged',
-  'copy.added': 'Copies added',
-  'copy.updated': 'Copy updated',
   'book.create': 'Book added',
   'book.update': 'Book updated',
   'book.archive': 'Book archived',
   'book.restore': 'Book restored',
+  'book.delete': 'Book deleted',
+  'copy.added': 'Copies added',
+  'copy.updated': 'Copy updated',
+  'copy.lost': 'Copy marked lost',
+  'copy.damaged': 'Copy marked damaged',
   'shelf.create': 'Shelf created',
   'shelf.update': 'Shelf updated',
   'shelf.archive': 'Shelf archived',
-  'student.create': 'Student registered',
-  'student.update': 'Student updated',
-  'student.activate': 'Student activated',
-  'student.deactivate': 'Student deactivated',
   'staff.create': 'Staff account created',
   'staff.update': 'Staff account updated',
-  'staff.deactivate': 'Staff account deactivated',
   'staff.activate': 'Staff account activated',
+  'staff.deactivate': 'Staff account deactivated',
   'staff.delete': 'Staff account removed',
-  'reservation.create': 'Reservation placed',
-  'reservation.cancel': 'Reservation cancelled',
-  'reservation.ready': 'Reservation ready',
-  'reservation.fulfil': 'Reservation fulfilled',
-  'reservation.expire': 'Reservation expired',
-  'digital.upload': 'Digital resource uploaded',
-  'digital.update': 'Digital resource updated',
-  'digital.publish': 'Digital resource published',
-  'digital.unpublish': 'Digital resource unpublished',
-  'digital.delete': 'Digital resource deleted',
-  'settings.update': 'Settings updated',
-  'notification.send': 'Announcement sent',
-  'auth.login': 'Signed in',
-  'demo.reset': 'Demo data reset',
-  'request.create': 'Change request submitted',
-  'request.approve': 'Change request approved',
-  'request.reject': 'Change request rejected',
-  'request.info': 'More information requested',
-  'request.cancel': 'Change request withdrawn',
-  'change.direct': 'Administrator change applied',
+  'staff.password': 'Staff password reset',
   'staff.permissions': 'Staff permissions updated',
   'staff.suspend': 'Staff account suspended',
   'staff.restore': 'Staff account restored',
+  'admin.request': 'Administrator access requested',
   'admin.appointment_request': 'Administrator appointment requested',
   'admin.appoint': 'Administrator appointed',
-  'admin.appointment_reject': 'Administrator appointment rejected',
+  'admin.appointment_reject': 'Administrator request rejected',
   'admin.demote': 'Administrator access removed',
-  'support.create': 'Support ticket created',
-  'support.update': 'Support ticket updated',
-  'support.assign': 'Support ticket assigned',
-  'auth.logout': 'Signed out'
+  'settings.setup': 'First administrator created',
+  'settings.update': 'Library information updated',
+  'auth.login': 'Signed in',
+  'auth.logout': 'Signed out',
+  'backup.export': 'Backup exported',
+  'backup.import': 'Backup restored',
+  'data.reset': 'All local records deleted'
 };
 
 /**

@@ -1,8 +1,4 @@
-/**
- * Shared behaviour for the sign-in and registration screens.
- */
-import { DEMO_CREDENTIALS } from '../core/seed.js';
-import { isDemoMode } from '../core/db.js';
+/** Shared behaviour for the two sign-in screens and first-administrator setup. */
 import { escapeHtml as esc } from '../core/util.js';
 import { icon } from '../core/icons.js';
 
@@ -44,49 +40,9 @@ export function wirePasswordToggles(root) {
   });
 }
 
-/** Demo credentials panel, rendered only while the app runs without Firebase. */
-export function demoCredentialsHtml(portal) {
-  if (!isDemoMode) return '';
-  const rows = portal === 'student'
-    ? DEMO_CREDENTIALS.filter((c) => c.role === 'Student')
-    : portal === 'admin'
-      // Only an administrator can pass the administrator sign-in check.
-      ? DEMO_CREDENTIALS.filter((c) => c.role === 'Super Admin')
-      : DEMO_CREDENTIALS.filter((c) => c.role !== 'Student');
-  if (!rows.length) return '';
-  return `
-    <div class="demo-note">
-      <div style="margin-bottom:.45rem"><strong>Demo accounts</strong> — the app is running on local demo data.</div>
-      ${rows.map((row) => `<div class="row-between" style="margin-bottom:.4rem;gap:.6rem">
-        <span style="min-width:0">
-          <span style="color:var(--ink-500)">${esc(row.role)}:</span>
-          <code>${esc(row.login)}</code> · <code>${esc(row.password)}</code>
-        </span>
-        <button type="button" class="btn btn-secondary btn-sm" data-demo-fill="${esc(row.login)}">Use</button>
-      </div>`).join('')}
-      <div style="margin-top:.5rem;color:var(--ink-400)">Connect the Firebase project in <code>assets/js/firebase-config.js</code> to use real accounts.</div>
-    </div>`;
-}
-
-/** Fill the fields from a demo credential button. */
-export function wireDemoFill(root, portal) {
-  void portal;
-  root.querySelectorAll('[data-demo-fill]').forEach((btn) => {
-    btn.addEventListener('click', () => {
-      const cred = DEMO_CREDENTIALS.find((c) => c.login === btn.dataset.demoFill);
-      if (!cred) return;
-      const identifier = root.querySelector('input[name=email],input[name=identifier]');
-      const password = root.querySelector('input[name=password]');
-      if (identifier) identifier.value = cred.login;
-      if (password) password.value = cred.password;
-      identifier?.focus();
-    });
-  });
-}
-
 /**
  * "Remember me" keeps only the email address on this device (never the
- * password) so the next sign-in is quicker. Clearing the box forgets it.
+ * password). Clearing the box forgets it.
  */
 export function wireRememberMe(form, scope) {
   const key = `tss.remember.${scope}`;

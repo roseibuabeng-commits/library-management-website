@@ -1,14 +1,12 @@
 /**
- * Database facade.
+ * Offline database facade.
  * ---------------------------------------------------------------------------
- * Chooses the Firestore backend when real Firebase credentials are present and
- * the local demo backend otherwise. Everything above this file (services, views)
- * talks only to `repo`, so behaviour and business rules are identical in both
- * modes.
+ * The application uses IndexedDB only. There is no cloud database, external API
+ * or online authentication anywhere in this build.
+ * Everything above this file talks to `repo`, and all of it lives on the
+ * computer running the application.
  */
-import { backendMode } from '../firebase-config.js';
 import { LocalBackend } from './backends/local.js';
-import { FirestoreBackend } from './backends/firestore.js';
 import { buildSeedData } from './seed.js';
 import { hashPassword } from './password.js';
 import { now } from './util.js';
@@ -17,7 +15,6 @@ const LISTENERS = new Set();
 let backend = null;
 let initPromise = null;
 
-/** Subscribe to data changes (used to refresh views and badges). */
 export function onDataChange(handler) {
   LISTENERS.add(handler);
   return () => LISTENERS.delete(handler);
@@ -33,18 +30,19 @@ function emit(meta) {
   }
 }
 
-export const mode = backendMode;
-export const isDemoMode = backendMode === 'local';
+export const mode = 'local';
+export const isDemoMode = false;
+export const isOffline = true;
 
 export function getBackend() {
-  if (!backend) throw new Error('Database is not ready yet');
+  if (!backend) throw new Error('The local database is not ready yet.');
   return backend;
 }
 
 async function seedLocalBackend(local) {
   const payload = buildSeedData(now());
   await local.loadSeed(payload);
-  for (const account of payload.accounts) {
+  for (const account of payload.accounts || []) {
     const { salt, hash, iterations } = await hashPassword(account.password);
     await local.putAccount({
       uid: account.uid,
@@ -57,16 +55,15 @@ async function seedLocalBackend(local) {
       createdAt: now()
     });
   }
-  console.info('[tss] Demo dataset loaded:', payload.version);
   return payload;
 }
 
 export function initDb() {
   if (initPromise) return initPromise;
   initPromise = (async () => {
-    backend = backendMode === 'firebase' ? new FirestoreBackend() : new LocalBackend();
+    backend = new LocalBackend();
     await backend.init();
-    if (backend.mode === 'local' && !(await backend.isSeeded())) {
+    if (!(await backend.isSeeded())) {
       await seedLocalBackend(backend);
     }
     return backend;
@@ -77,10 +74,10 @@ export function initDb() {
   return initPromise;
 }
 
-/** Repository contract shared by both backends. */
+/** Repository contract used by every service and view. */
 export const repo = {
   get mode() {
-    return backend ? backend.mode : backendMode;
+    return 'local';
   },
   get: (coll, id) => getBackend().get(coll, id),
   list: (coll, options) => getBackend().list(coll, options),
@@ -106,51 +103,43 @@ export const repo = {
   }
 };
 
-/* ------------------------------------------------------------ file helpers */
-export async function putFile(path, blob, contentType) {
-  return getBackend().putFile(path, blob, contentType);
+/** Downloadable backup of every library record and local sign-in account. */
+export async function exportBackup() {
+  const snapshot = await getBackend().exportSnapshot();
+  return {
+    application: 'TSS Library Inventory',
+    formatVersion: 1,
+    exportedAt: now(),
+    storage: 'IndexedDB (offline)',
+    ...snapshot
+  };
 }
 
-export async function getFileBlob(path) {
-  const b = getBackend();
-  if (typeof b.getFile === 'function') return b.getFile(path);
-  throw new Error('Binary file reads are only available in demo mode');
-}
-
-export async function getDownloadUrl(path) {
-  const b = getBackend();
-  if (typeof b.getDownloadUrl === 'function') return b.getDownloadUrl(path);
-  return null;
-}
-
-export async function removeFile(path) {
-  const b = getBackend();
-  if (typeof b.removeFile === 'function') {
-    try { await b.removeFile(path); } catch (err) { console.warn('[tss] file removal failed', err); }
+/**
+ * Replace the local database with a backup file. The caller must confirm this
+ * first: restoration replaces catalogues, shelves, staff records and accounts.
+ */
+export async function importBackup(snapshot) {
+  if (!snapshot || typeof snapshot !== 'object' || !snapshot.collections) {
+    throw new Error('This file is not a TSS Library backup.');
   }
+  if (snapshot.application && snapshot.application !== 'TSS Library Inventory') {
+    throw new Error('This backup was created by a different application.');
+  }
+  await getBackend().importSnapshot(snapshot);
+  emit({ action: 'import' });
+  return true;
 }
 
-/* --------------------------------------------------- demo-mode management */
-export async function resetDemoData() {
+/** Clear the local database and restore the empty starting state. */
+export async function resetLocalData() {
   const b = getBackend();
-  if (b.mode !== 'local') throw new Error('Demo data can only be reset while running in demo mode.');
   await b.reset();
   await seedLocalBackend(b);
   emit({ action: 'reset' });
 }
 
-export async function exportSnapshot() {
-  const b = getBackend();
-  if (typeof b.exportSnapshot === 'function') return b.exportSnapshot();
-  throw new Error('Snapshot export is available in demo mode. Use the Firebase CLI (gcloud firestore export) or the admin backup script for production.');
-}
-
-export async function importSnapshot(snapshot) {
-  const b = getBackend();
-  if (typeof b.importSnapshot === 'function') {
-    await b.importSnapshot(snapshot);
-    emit({ action: 'import' });
-    return true;
-  }
-  throw new Error('Snapshot import is available in demo mode.');
-}
+/* Backwards-compatible names used by older code/tests. */
+export const exportSnapshot = exportBackup;
+export const importSnapshot = importBackup;
+export const resetDemoData = resetLocalData;

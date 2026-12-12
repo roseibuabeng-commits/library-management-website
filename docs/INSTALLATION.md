@@ -1,265 +1,167 @@
-# Installation and deployment
+# Installation and running guide
 
-This guide covers running TSS Library locally in demo mode, connecting the real
-Firebase project (`tss-library-management-s`), bootstrapping the first Super
-Admin, and deploying rules, functions and hosting.
-
----
-
-## 1. Requirements
-
-| Tool | Version | Needed for |
-| --- | --- | --- |
-| Node.js | 20 or 22 LTS | dev server, tests, Cloud Functions |
-| npm | 10+ | dependencies |
-| Firebase CLI | 13+ (`npm i -g firebase-tools`) | deploy and emulators |
-| A modern browser | Chrome, Edge, Firefox or Safari | the app itself |
-
-No build step is required for the website: the browser loads the ES modules
-directly.
+**System:** TSS Library — offline library book-record system
+**School:** Tema Secondary School, Community 11, Tema, Greater Accra Region, Ghana
+**Official library email:** tsslibrarymanagement@gmail.com
+**Platform:** any modern browser (Chrome, Edge or Firefox). No server, database service, online account or subscription is required.
 
 ---
 
-## 2. Run the project locally (demo mode)
+## 1. What you need
 
-```bash
-git clone <this repository>
-cd library-management-website
+* A Windows 11 computer with a current Chrome, Edge or Firefox browser.
+* Node.js 18 or later **only** for the optional development server and the test suite. The application itself is static files.
+* A USB drive or school network folder for backup files.
+* A printer (optional) for copy labels.
+
+## 2. Get the files
+
+Copy the project folder to the computer, for example:
+
+```
+C:\TSS-Library\
+```
+
+The folder must contain `index.html`, the `staff\`, `admin\`, `assets\` and `docs\` folders.
+
+## 3. Open the app (simplest, no Node.js)
+
+Because the app uses ES modules, open it through a local web server rather than by double-clicking the HTML file.
+
+### Option A — VS Code Live Server (recommended for school computers)
+
+1. Install **Visual Studio Code**.
+2. Open the `C:\TSS-Library` folder (`File → Open Folder`).
+3. Install the **Live Server** extension.
+4. Right-click `index.html` → **Open with Live Server**.
+5. The browser opens at an address such as `http://127.0.0.1:5500/`.
+
+### Option B — Node.js development server
+
+```powershell
+cd C:\TSS-Library
 npm install
 npm start
 ```
 
-* Website: <http://localhost:4173>
-* Staff console: <http://localhost:4173/staff/>
-* Student portal: <http://localhost:4173/student/>
+Open <http://localhost:4173>.
 
-`tools/serve.mjs` serves static files on port 4173 (override with
-`PORT=5000 npm start`) and blocks path traversal. Use `npm run dev` for the same
-server.
+### Option C — any static host
 
-### Tests
+Copy the folder to IIS, Apache, nginx or a shared school drive served over HTTP. **No server-side code is needed.** Do not open the files with `file://` — modules and IndexedDB behave inconsistently there.
 
-```bash
-npm test               # 90 tests: data layer, features, governance, views, pages
-npm run test:views     # DOM smoke tests only
-```
+## 4. First-administrator setup (required once)
 
-The suite runs against the real IndexedDB backend with the demo seed, so the
-approval workflow, permissions, appointments and support tickets are exercised
-end-to-end without a Firebase project. Rules and functions are not emulated.
+1. Open `/admin/setup.html` (or the "Create the first administrator" link on the landing page).
+2. Enter:
+   * the administrator's full name,
+   * the email address used to sign in,
+   * an optional telephone number,
+   * a password of at least 8 characters containing a letter and a number,
+   * the same password again,
+   * tick the statement that you are the authorised person setting up the system.
+3. Select **Create administrator account**.
+4. Sign in at `/admin/login.html`.
 
-### Demo mode
+Rules enforced by the code:
 
-`assets/js/firebase-config.js` still contains placeholders, so the app runs on a
-local backend:
+* Setup is available only while **no active administrator exists**.
+* A second "first administrator" cannot be created.
+* Administrator rights are never granted by registration or by editing the page.
+* No password is stored in the repository, the HTML or the seed data.
 
-* Data lives in IndexedDB (`tss-library` database) in the browser you use.
-* Accounts are stored with PBKDF2-SHA256 hashes (120,000 iterations).
-* The demo library is seeded on first load: 9 shelves, 30+ titles, 100+ copies,
-  loans, reservations, notifications, digital resources, settings.
-* A "Demo mode" pill is shown in the console/sidebar and on the sign-in screens.
+**Write down the administrator email and password and keep them in the school's safe.** There is no email reset: if the only administrator forgets the password, another administrator must reset it, or a backup containing a working account must be restored.
 
-Data is per-browser. To start again from a clean seed open **System Settings →
-Data & environment → Reset demo data** (Super Admin), or clear site data.
+## 5. Enter the library information manually
 
-### Tests
+Sign in as administrator → **Library Settings**.
 
-```bash
+Enter the school's own details. The official contact email is already supplied; every other field starts blank:
+
+* School name
+* Library name
+* Librarian's name
+* Contact email (the school's official library address is tsslibrarymanagement@gmail.com)
+* Telephone
+* Location / address
+* Number of shelves (a manual figure; the page also shows how many shelf records exist)
+* Academic year
+* Library motto
+* Opening hours
+* Other library information
+
+Select **Save library information**. These details are stored locally and shown on the settings page.
+
+## 6. Create shelves
+
+**Shelf Management → New shelf**:
+
+* Name (for example `Mathematics`)
+* Code: 2–5 letters (for example `MAT`) — used in book codes and barcodes
+* Location (for example `Bay C, Shelf 5`)
+* Description and capacity
+
+Or use **Create the standard shelves** to add Atlas, Fiction, Dictionaries, Newspapers, Science, Mathematics, English and Literature, Reference Materials and General Reading.
+
+## 7. Record books
+
+**Book Management → Add New Book**:
+
+* Title, author, ISBN, category, subject, publisher, year, description.
+* Shelf and **exact shelf location** (for example `Bay C, Shelf 5, Row 2`).
+* Number of physical copies and their condition.
+
+Saving creates one record per physical copy with its own barcode, for example `TSS-MAT-0001-01`. Print labels from the book details panel if needed. The dashboard and collection counters update immediately.
+
+## 8. Create staff accounts
+
+**Staff Management → Create staff account**:
+
+* Full name, email (the sign-in name), staff ID, optional phone.
+* A temporary password — generated automatically or typed by the administrator.
+* The role is always **Library Staff**.
+* Give the password to the staff member in person; they change it under **My Profile**.
+
+Administrator rights are separate: use **Administrator Requests → Propose a staff member**, or let the staff member use **Request Admin Access** in their portal. A *different* administrator must approve the request.
+
+## 9. Backups (do this weekly)
+
+**Library Settings → Export backup (.json)** downloads a file such as `tss-library-backup-2026-12-10.json`.
+
+* Copy it to a USB drive or a school network folder that is itself backed up.
+* **Restore from backup** replaces every current record and account after confirmation. Sign in again afterwards.
+* **Delete all local records** is a full reset for a new school year or a new computer; export first.
+
+Browsers can clear local data when history/cookies are deleted, when the browser profile is reset, or when the computer is reinstalled. The backup file is the only recovery path.
+
+## 10. Hosting on a small school network
+
+If the library computer can run a static server, other computers on the same network can use the app at `http://<library-pc-ip>:4173`. Each browser keeps its **own IndexedDB copy**, so this is not a shared database — the main records stay on the library computer. For a single shared record set, use one computer and export backups.
+
+### IIS quick notes
+
+1. Copy the folder to `C:\inetpub\wwwroot\tss-library`.
+2. Add a site or application pointing at that folder.
+3. Ensure `.js` is served as `text/javascript` (default in IIS 10).
+4. Open `http://localhost/tss-library/`.
+
+## 11. Running the tests (optional)
+
+```powershell
+npm install
 npm test
 ```
 
-Expected: 39 passing tests (data layer + view smoke tests). See
-[CHECKLIST.md](CHECKLIST.md) for what is and is not covered.
+You should see **64 passing checks**. See [CHECKLIST.md](CHECKLIST.md) for what is and is not covered.
 
----
-
-## 3. Create and connect the Firebase project
-
-> The project ID used throughout this repository is `tss-library-management-s`.
-> If the school's project has a different ID, update
-> `assets/js/firebase-config.js`, `.firebaserc` and the instructions below.
-
-1. Open the [Firebase console](https://console.firebase.google.com/) and select
-   (or create) the project `tss-library-management-s`. A **Blaze** (pay-as-you-go)
-   plan is required for Cloud Functions; usage at school scale stays within the
-   free allowances in practice, but the plan must be enabled.
-2. **Authentication → Sign-in method**: enable **Email/Password**. Leave
-   anonymous sign-in disabled.
-3. **Firestore Database**: create the database in production mode. Recommended
-   location: `europe-west1` (close to Ghana, same region as the functions).
-4. **Storage**: create the default bucket (same region).
-5. **Project settings → General → Your apps → Web app**: register an app and copy
-   the `firebaseConfig` object.
-6. Paste the real values into `assets/js/firebase-config.js`:
-
-```js
-export const firebaseConfig = {
-  apiKey: '…',                       // public web API key
-  authDomain: 'tss-library-management-s.firebaseapp.com',
-  projectId: 'tss-library-management-s',
-  storageBucket: 'tss-library-management-s.appspot.com',
-  messagingSenderId: '…',
-  appId: '…'
-};
-```
-
-These are public identifiers, not secrets. Access is controlled by the rules in
-this repository. **Never** put a service-account JSON key or admin SDK private
-key in this file or anywhere else in `assets/`.
-
-Reload the site: the demo-mode label disappears and the app now talks to
-Firebase Authentication, Firestore and Storage. The dataset starts empty (no
-seeding is performed on the real backend).
-
----
-
-## 4. Deploy rules, indexes and functions
-
-```bash
-npm install -g firebase-tools      # once
-firebase login
-firebase use tss-library-management-s
-
-npm --prefix functions install     # installs firebase-admin + firebase-functions
-firebase deploy --only firestore:rules,firestore:indexes,storage,functions
-```
-
-What each part does:
-
-| File | Purpose |
-| --- | --- |
-| `firestore.rules` | Role-based access for every collection (see [SECURITY.md](SECURITY.md)) |
-| `firestore.indexes.json` | Composite indexes used by notifications, activity, reservations, loans, books, digital resources, change requests, administrator appointments, support tickets and contact messages |
-| `storage.rules` | Private PDFs (published only for students) and support attachments |
-| `functions/index.js` | `createStaffAccount`, `updateStaffAccount`, `deleteStaffAccount`, `createStudentAccount`, `updateStudentAccount`, `createReservation`, `cancelReservation`, `resolveStudentLogin`, `updateStaffPermissions`, `appointAdministrator`, `reviewAdministratorAppointment`, `submitChangeRequest`, `reviewChangeRequest`, `createSupportTicket`, `updateSupportTicket`, `sendContactMessage`, `administratorSetupStatus`, `initialiseAdministrator` |
-
-All functions are deployed to **europe-west1**, matching `functionsRegion` in
-`assets/js/firebase-config.js`. If you change the region, change both.
-
----
-
-## 5. Create the first administrator
-
-There are **no built-in administrator credentials**. The first administrator is
-created once, by the school, from the website itself:
-
-1. Deploy the functions first (`firebase deploy --only functions`).
-2. Optional second factor: set a setup code that only the installer knows.
-   ```bash
-   firebase functions:secrets:set ADMIN_SETUP_CODE
-   firebase deploy --only functions
-   ```
-   If the secret is set, `initialiseAdministrator` rejects any request that does
-   not present the same code. If it is not set, the one-time lock below is the
-   only requirement.
-3. Open `https://<your-site>/admin/setup.html`:
-   * administrator's full name;
-   * the email address the school controls (this becomes the sign-in address);
-   * phone number (optional);
-   * password (at least 8 characters, with a letter and a number) and confirmation;
-   * the setup code, if one was configured;
-   * tick the authorisation box.
-4. `initialiseAdministrator` creates the Firebase Authentication user and the
-   `staff/{uid}` document with `role: "super_admin"`. It refuses to run if any
-   administrator already exists and writes a `system/initialSetup` lock first, so
-   two installers cannot both become the first administrator. If account
-   creation fails, the lock and Auth user are rolled back.
-5. Sign in at `/admin/login.html`. Create all other staff in **Staff Management**
-   (they receive a Firebase account through `createStaffAccount`; passwords are
-   never stored in Firestore).
-6. Open **System Settings → School information** and save the school identity
-   and borrowing policy; then check **Settings → Approvals**.
-7. Add a second administrator from **Staff Management → Appointments** once the
-   second person has an account. Every appointment needs a *different*
-   administrator to approve it, so do not leave the school with only one.
-
-Passwords are handled by Firebase Authentication only. The setup page is
-`noindex`, displays nothing once setup is complete, and the server checks the
-lock again on every call — a stale browser tab cannot create a second
-administrator.
-
-## 6. Seed real shelves
-
-The nine shelves (Atlas, Fiction, Dictionaries, Newspapers, Science,
-Mathematics, English & Literature, Reference, General Reading) are part of the
-demo seed. On a live project, add them from **Library Shelves** before adding
-books — each needs a name, code, location, capacity and description. Book codes
-and copy barcodes derive from the shelf code (`FIC` → `TSS-FIC-0001-01`).
-
----
-
-## 7. Deploy the website
-
-```bash
-firebase deploy --only hosting
-```
-
-`firebase.json` serves the repository root, excluding `functions/`, `tests/`,
-`tools/`, `docs/`, rules files, `package*.json` and markdown. Long-lived caching
-is applied to CSS and images, no-cache to JavaScript so updates are picked up,
-and basic security headers (`nosniff`, `SAMEORIGIN`, referrer policy, camera-only
-permissions policy) are set.
-
-Custom domain: **Hosting → Add custom domain** in the console (for example
-`library.tss.edu.gh`), then add the DNS records Firebase provides.
-
-### HTTPS and the camera
-
-The QR scanner uses `getUserMedia`, which browsers only allow on HTTPS or
-`localhost`. Hosting is HTTPS by default; `npm start` on `localhost` also works.
-The scanner always offers manual barcode entry as a fallback.
-
----
-
-## 8. Emulators (optional, for development)
-
-```bash
-firebase emulators:start
-```
-
-Ports: Auth 9099, Firestore 8080, Storage 9199, Functions 5001, Hosting 5000, UI 4000.
-The client SDK loads from the gstatic CDN and connects to the production project
-unless you add `connectAuthEmulator` / `connectFirestoreEmulator` calls in
-`assets/js/core/backends/firestore.js`; the emulator flow is intended for rules
-and function testing rather than for the school's day-to-day use.
-
----
-
-## 9. Operational notes
-
-* **Backups**: Firestore has scheduled backups on Blaze; additionally use
-  **System Settings → Download JSON snapshot** for an on-demand export, and
-  export the Students and Loans CSVs from Reports each term.
-* **Stale holds**: when a staff member opens the console, expired reservations
-  are released automatically (`expireStaleReservations`). No cron job is needed.
-* **Password resets**: Super Admin can set a new password for any staff or
-  student from the account editors (functions update the Auth user). Students who
-  forget their password should ask at the desk.
-* **Adding a new school year**: archive reports, then update classes and
-  student IDs in Students; book codes and barcodes do not change.
-
----
-
-## 10. Troubleshooting
+## 12. Troubleshooting
 
 | Symptom | Cause and fix |
 | --- | --- |
-| The demo-mode pill is still visible after editing config | A placeholder token is still present. Check `assets/js/firebase-config.js` — every `PASTE_…` must be replaced. |
-| "Missing or insufficient permissions" | Rules not deployed, or the signed-in user has no `staff`/`students` document. Deploy `firestore.rules` and check the user's document. |
-| Sign-in says "No student account matches that ID" | The `studentIds` registry has no entry, or `resolveStudentLogin` is not deployed / in another region. |
-| Reservation functions fail with `internal` | Composite indexes may still be building. Check the Firestore indexes tab and the function logs. |
-| Storage upload returns 403 | Storage rules not deployed, file too large (25 MB PDF / 4 MB image), or wrong content type. |
-| Blank portal page | Open the browser console; a module failed to load. Confirm the site is served over HTTP(S) rather than `file://`. |
-| Camera does not open in the scanner | The page is not on HTTPS, permission was denied, or the device has no camera. Use manual entry. |
-
----
-
-## 11. What still needs the owner
-
-1. Paste the real `firebaseConfig` values (web API key, messaging sender ID, app ID).
-2. Create the first Super Admin document as described in section 5.
-3. Run the deploy commands in sections 4 and 7.
-4. Replace the placeholder contact details on the landing page and in System Settings
-   (phone number, email address, postal address) with the school's real details.
-5. Decide the real borrowing policy (books per student, loan length, renewals,
-   reservation limit, hold days) in **System Settings**.
+| Blank page | Opened with `file://`. Use Live Server, `npm start` or IIS. |
+| "First administrator" setup closed | An administrator already exists. Use `/admin/login.html`, or restore a backup. |
+| Cannot sign in | Check the email spelling, Caps Lock and whether the account was suspended. An administrator can reset the password. |
+| Records disappeared | Browser data was cleared or another browser/profile is being used. Restore the latest backup. |
+| Backup will not restore | The file must be a JSON backup exported by this app (`"application": "TSS Library Inventory"`). |
+| "The local database is not ready yet" | The page was opened before IndexedDB finished opening; reload. |
+| Labels do not print | Use the print dialog's "background graphics" option and A4/label paper. |

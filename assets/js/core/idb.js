@@ -1,8 +1,8 @@
 /**
- * Tiny promise wrapper around IndexedDB. Used by the offline demo backend to
- * persist documents, files and local accounts between page loads.
+ * Tiny promise wrapper around IndexedDB. Used by the offline backend to
+ * persist documents and local sign-in accounts between page loads.
  */
-const DB_NAME = 'tss-library';
+const DB_NAME = 'tss-library-offline';
 const DB_VERSION = 1;
 const STORES = {
   docs: { keyPath: 'pk', indexes: [{ name: 'coll', keyPath: 'coll' }] },

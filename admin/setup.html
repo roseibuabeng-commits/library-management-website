@@ -39,7 +39,7 @@
           </div>
           <div class="field">
             <label for="email">Email address *</label>
-            <input class="input" id="email" name="email" type="email" autocomplete="email" required placeholder="administrator@example.com" spellcheck="false">
+            <input class="input" id="email" name="email" type="email" autocomplete="email" required placeholder="name@example.com" spellcheck="false">
             <span class="hint">This becomes the sign-in address. Use an address the school controls.</span>
           </div>
           <div class="field">
@@ -62,11 +62,6 @@
               <input class="input" id="confirm" name="confirm" type="password" autocomplete="new-password" required placeholder="Repeat the password">
             </div>
           </div>
-          <div class="field">
-            <label for="setupCode">Setup security code</label>
-            <input class="input" id="setupCode" name="setupCode" autocomplete="off" placeholder="Only if the school issued one">
-            <span class="hint">Optional second factor: if the deployment has an <code>ADMIN_SETUP_CODE</code> secret, the code must match it.</span>
-          </div>
           <label class="checkbox mb-2" style="margin-top:.35rem"><input type="checkbox" name="authorised" required> <span>I am the authorised person setting up this library system for Tema Secondary School.</span></label>
           <div data-error-slot hidden></div>
           <button class="btn btn-primary btn-lg btn-block" type="submit" id="setup-submit">Create administrator account</button>
@@ -80,7 +75,6 @@
           <a class="btn btn-primary btn-block mt-2" href="/admin/login.html">Go to administrator sign-in</a>
         </div>
 
-        <div id="demo-note"></div>
         <div class="auth-switch" style="margin-top:.75rem">Already set up? <a href="/admin/login.html">Administrator sign-in</a> · <a href="/staff/login.html">Staff sign-in</a></div>
       </div>
     </main>

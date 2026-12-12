@@ -3,14 +3,15 @@
  * code is also used to build book codes (FIC-0001) printed on the labels.
  */
 import { repo } from '../core/db.js';
+import { can } from '../core/permissions.js';
 import { now, num, sortBy, uid } from '../core/util.js';
 import { logActivity } from './activity.js';
 
 export const DEFAULT_SHELF_TEMPLATES = [
   { name: 'Atlas', code: 'ATL', location: 'Bay A · Wall rack 1' },
   { name: 'Fiction', code: 'FIC', location: 'Bay B · Shelves 1–6' },
-  { name: 'Dictionaries', code: 'DIC', location: 'Bay A · Reference corner' },
-  { name: 'Newspapers', code: 'NEW', location: 'Reading Area · Periodical rack' },
+  { name: 'Dictionary', code: 'DIC', location: 'Bay A · Reference corner' },
+  { name: 'Newspaper', code: 'NEW', location: 'Reading Area · Periodical rack' },
   { name: 'Science', code: 'SCI', location: 'Bay C · Shelves 1–4' },
   { name: 'Mathematics', code: 'MAT', location: 'Bay C · Shelf 5' },
   { name: 'English and Literature', code: 'ENG', location: 'Bay B · Shelf 7' },
@@ -43,7 +44,12 @@ export function shelfLocationLabel(shelf) {
   return `${shelf.name} · ${shelf.code} · ${shelf.location}`;
 }
 
+function assertShelfManager(actor) {
+  if (!actor || !can(actor, 'shelves.manage')) throw new Error('Your account cannot manage shelves.');
+}
+
 export async function createShelf(input, actor) {
+  assertShelfManager(actor);
   const name = String(input.name || '').trim();
   const code = String(input.code || '').trim().toUpperCase();
   if (!name) throw new Error('A shelf name is required.');
@@ -68,6 +74,7 @@ export async function createShelf(input, actor) {
 }
 
 export async function updateShelf(id, patch, actor) {
+  assertShelfManager(actor);
   const shelf = await repo.get('shelves', id);
   if (!shelf) throw new Error('Shelf not found.');
   const clean = {};
@@ -90,6 +97,7 @@ export async function updateShelf(id, patch, actor) {
 }
 
 export async function archiveShelf(id, actor) {
+  assertShelfManager(actor);
   const shelf = await repo.get('shelves', id);
   if (!shelf) throw new Error('Shelf not found.');
   const copies = await repo.list('bookCopies', { where: [['shelfId', '==', id]] });
@@ -102,6 +110,7 @@ export async function archiveShelf(id, actor) {
 }
 
 export async function restoreShelf(id, actor) {
+  assertShelfManager(actor);
   const shelf = await repo.get('shelves', id);
   await repo.update('shelves', id, { archived: false, archivedAt: null, updatedAt: now() });
   if (shelf) {

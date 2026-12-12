@@ -1,12 +1,7 @@
 /**
- * Multi-page structure tests.
- *
- * The site is a set of real HTML documents, so the things most likely to break
- * are links between them: a page that points at a file that does not exist, a
- * document whose `data-page` is not in the registry, or a registry entry whose
- * JavaScript module was renamed. These tests fail loudly when that happens.
- *
- * Run with: npm test
+ * Multi-page structure tests: every registry entry has a real document, every
+ * document loads the guard, every internal link and asset resolves, and the two
+ * portals contain no student or online references.
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -16,39 +11,37 @@ import path from 'node:path';
 
 const root = process.cwd();
 const read = (file) => fs.readFileSync(path.join(root, file), 'utf8');
-
-const PORTALS = ['staff', 'admin', 'student'];
+const PORTALS = ['staff', 'admin'];
 const htmlFiles = [
-  'index.html', 'about.html', 'contact.html',
+  'index.html',
   ...PORTALS.flatMap((portal) => fs.readdirSync(path.join(root, portal))
     .filter((name) => name.endsWith('.html'))
     .map((name) => `${portal}/${name}`))
 ];
 
-function registryBlock(portal) {
-  const src = read('assets/js/portal/pages.js');
-  const start = src.indexOf(`\n  ${portal}: {`);
-  assert.ok(start > -1, `PAGES.${portal} is missing`);
-  const end = src.indexOf('\n  }', start);
-  return src.slice(start, end);
-}
+const { PAGES, NAV, PORTAL_HOME } = await import('../assets/js/portal/pages.js');
+const { PAGE_FILES, pageHref, loginHref } = await import('../assets/js/portal/links.js');
 
-function pageFilesBlock(portal) {
-  const src = read('assets/js/portal/links.js');
-  const start = src.indexOf(`\n  ${portal}: {`);
-  assert.ok(start > -1, `PAGE_FILES.${portal} is missing`);
-  const end = src.indexOf('\n  }', start);
-  return src.slice(start, end);
-}
+test('only the staff and administrator portals exist', () => {
+  assert.deepEqual(Object.keys(PAGES).sort(), ['admin', 'staff']);
+  assert.equal(fs.existsSync(path.join(root, 'student')), false);
+  for (const page of htmlFiles) {
+    const html = read(page);
+    assert.ok(!/\/student\//.test(html), `${page} still links to the student portal`);
+    assert.ok(!/about\.html|contact\.html/.test(html), `${page} links to a deleted public page`);
+  }
+});
 
-test('every registered page is backed by a real HTML document', () => {
+test('every registered page has a real HTML document and module', () => {
   for (const portal of PORTALS) {
-    const block = pageFilesBlock(portal);
-    const files = [...block.matchAll(/(?:'[\w.]+'|\b[\w]+):\s*'([^']+\.html)'/g)].map((m) => m[1]);
-    assert.ok(files.length > 0, `no page files for ${portal}`);
-    for (const file of files) {
+    for (const [id, entry] of Object.entries(PAGES[portal])) {
+      assert.equal(typeof entry.permission, 'string', `${portal}/${id} has no permission`);
+      assert.equal(typeof entry.module, 'function', `${portal}/${id} has no module loader`);
+      const file = PAGE_FILES[portal][id];
+      assert.ok(file, `${portal}/${id} has no file in PAGE_FILES`);
       assert.ok(fs.existsSync(path.join(root, portal, file)), `missing ${portal}/${file}`);
     }
+    assert.equal(typeof PORTAL_HOME[portal], 'string');
   }
 });
 
@@ -56,16 +49,15 @@ test('every protected document declares a registered page and loads the guard', 
   for (const file of htmlFiles) {
     const html = read(file);
     const portal = html.match(/data-portal="(\w+)"/)?.[1];
-    const page = html.match(/data-page="([\w-]+)"/)?.[1];
-    if (!portal || !page) continue;
-    assert.equal(typeof portal, 'string');
-    const block = registryBlock(portal);
-    assert.ok(
-      block.includes(`'${page}':`) || new RegExp(`\\n\\s{4}${page}:`).test(block),
-      `${file} declares data-page="${page}" which is not registered in PAGES.${portal}`
-    );
-    assert.match(html, /<script type="module" src="\/assets\/js\/portal\/page\.js">/, `${file} does not load the auth guard`);
-    assert.match(html, /<div id="portal-shell">|id="portal-shell"/, `${file} has no mount point`);
+    const pageId = html.match(/data-page="([\w-]+)"/)?.[1];
+    if (!portal || !pageId) {
+      assert.ok(file === 'index.html' || file.endsWith('/login.html') || file.endsWith('/setup.html') || file.endsWith('/index.html'), `${file} has no data-portal/data-page`);
+      continue;
+    }
+    assert.ok(PAGES[portal], `${file} declares unknown portal ${portal}`);
+    assert.ok(PAGES[portal][pageId], `${file} declares unregistered page ${pageId}`);
+    assert.match(html, /<script type="module" src="\/assets\/js\/portal\/page\.js">/, `${file} does not load the guard`);
+    assert.match(html, /id="portal-shell"/, `${file} has no mount point`);
     assert.match(html, /<link rel="stylesheet" href="\/assets\/css\/main\.css">/, `${file} does not load main.css`);
   }
 });
@@ -77,102 +69,98 @@ test('every internal link and asset reference resolves on disk', () => {
     for (const match of html.matchAll(/(?:href|src)="(\/[^"#?]+)"/g)) {
       const target = match[1].slice(1);
       if (!/\.(html|js|css|svg|jpe?g|png|webp|ico)$/.test(target)) continue;
-      if (!fs.existsSync(path.join(root, target))) missing.push(`${file} → ${match[1]}`);
+      if (!fs.existsSync(path.join(root, target))) missing.push(`${file} -> ${match[1]}`);
+    }
+    for (const match of html.matchAll(/href="(mailto:[^"]+)"/g)) {
+      assert.ok(match[1].includes('@'), `${file} has a malformed mailto link`);
     }
   }
-  assert.deepEqual(missing, [], `broken references:\n${missing.join('\n')}`);
+  assert.deepEqual(missing, []);
 });
 
-test('each portal navigation item points at an existing page', () => {
-  const src = read('assets/js/portal/pages.js');
-  const nav = src.slice(src.indexOf('export const NAV'), src.indexOf('export function getPage'));
+test('navigation items point at registered, permission-checked pages', () => {
+  const catalog = new Set([
+    ...Object.values(PAGES.staff), ...Object.values(PAGES.admin)
+  ].map((entry) => entry.permission));
   for (const portal of PORTALS) {
-    const start = nav.indexOf(`\n  ${portal}: [`);
-    assert.ok(start > -1, `NAV.${portal} is missing`);
-    const block = nav.slice(start, nav.indexOf('\n  ]', start));
-    const files = [...block.matchAll(/file:\s*'([^']+\.html)'/g)].map((m) => m[1]);
-    assert.ok(files.length > 0, `NAV.${portal} has no links`);
-    for (const file of files) {
-      assert.ok(fs.existsSync(path.join(root, portal, file)), `NAV.${portal} → missing ${portal}/${file}`);
+    const links = NAV[portal].flatMap((group) => group.items);
+    assert.ok(links.length > 0, `${portal} navigation is empty`);
+    for (const item of links) {
+      assert.ok(catalog.has(item.permission), `${portal} nav ${item.id} has an unknown permission`);
+      assert.ok(fs.existsSync(path.join(root, portal, item.file)), `${portal} nav ${item.id} points at missing ${item.file}`);
+      assert.ok(PAGES[portal][item.id], `${portal} nav ${item.id} is not a registered page`);
     }
   }
 });
 
-test('no page still relies on the retired hash router', () => {
+test('page URLs are built from the registry', () => {
+  assert.equal(pageHref('books', {}, { portal: 'staff' }), '/staff/books.html');
+  assert.equal(pageHref('books', {}, { portal: 'admin' }), '/admin/book-management.html');
+  assert.equal(pageHref('books.edit', { id: 'bk_1' }, { portal: 'staff' }), '/staff/edit-book.html?id=bk_1');
+  assert.equal(pageHref('settings', {}, { portal: 'admin' }), '/admin/settings.html');
+  assert.match(loginHref('staff'), /^\/staff\/login\.html/);
+  assert.match(loginHref('admin', '/admin/books.html'), /^\/admin\/login\.html\?next=/);
+});
+
+test('sign-in screens carry the required title, email/password, show-password and remember controls', () => {
+  const staff = read('staff/login.html');
+  assert.match(staff, /Library Staff Login/i);
+  assert.match(staff, /Tema Secondary School/i);
+  assert.match(staff, /name="email"[^>]*type="email"/);
+  assert.match(staff, /name="password"[^>]*type="password"/);
+  assert.match(staff, /data-toggle-password="password"/);
+  assert.match(staff, /name="remember"/);
+  assert.match(staff, /forgot-link/);
+  assert.match(staff, /\/assets\/js\/portal\/staff-login\.js/);
+
+  const admin = read('admin/login.html');
+  assert.match(admin, /Administrator/i);
+  assert.match(admin, /data-toggle-password="password"/);
+  assert.match(admin, /name="remember"/);
+  assert.match(admin, /\/assets\/js\/portal\/admin-login\.js/);
+});
+
+test('first-administrator setup exists and no HTML or JS hardcodes credentials', () => {
+  const setup = read('admin/setup.html');
+  assert.match(setup, /full name/i);
+  assert.match(setup, /name="email"/);
+  assert.match(setup, /name="password"/);
+  assert.match(setup, /name="confirm"/);
+  assert.match(setup, /authorised/);
+  assert.match(setup, /\/assets\/js\/portal\/admin-setup\.js/);
+
+  const suspicious = [];
+  for (const file of [...htmlFiles, 'assets/js/core/auth.js', 'assets/js/core/seed.js', 'assets/js/services/setup.js']) {
+    const source = read(file);
+    if (/password['"]?\s*[:=]\s*['"][^'"]{6,}['"]/i.test(source) && !/placeholder|autocomplete|name="/.test(source)) suspicious.push(file);
+    if (/admin@|administrator@|admin2026|student2026/.test(source)) suspicious.push(file);
+  }
+  assert.deepEqual(suspicious, []);
+});
+
+test('the offline system has no Firebase files or SDK references', () => {
+  for (const target of ['firebase.json', '.firebaserc', 'firestore.rules', 'firestore.indexes.json', 'functions', 'assets/js/firebase-config.js']) {
+    assert.equal(fs.existsSync(path.join(root, target)), false, `${target} should not exist`);
+  }
   for (const file of htmlFiles) {
     const html = read(file);
-    assert.doesNotMatch(html, /href="#\/(staff|student|admin)\//, `${file} contains a legacy hash link`);
-    assert.doesNotMatch(html, /shell\.js|staff-app\.js|student-app\.js/, `${file} loads a deleted SPA entry point`);
-  }
-  for (const file of ['assets/js/portal/shell.js', 'assets/js/portal/staff-app.js', 'assets/js/portal/student-app.js']) {
-    assert.equal(fs.existsSync(path.join(root, file)), false, `${file} should have been deleted`);
+    assert.ok(!/firebase|firestore|gstatic\/firebasejs/i.test(html), `${file} references Firebase`);
   }
 });
 
-test('public site pages exist and are linked from the landing page', () => {
-  for (const file of ['index.html', 'about.html', 'contact.html']) {
-    assert.ok(fs.existsSync(path.join(root, file)), `${file} is missing`);
+test('the administrator portal exposes every required management page', () => {
+  for (const id of ['dashboard', 'book-management', 'add-book', 'shelf-management', 'classification', 'staff-management', 'admin-appointments', 'activity-logs', 'settings', 'profile']) {
+    assert.ok(PAGES.admin[id], `administrator page ${id} is missing`);
   }
-  const home = read('index.html');
-  assert.match(home, /href="\/about\.html"/);
-  assert.match(home, /href="\/contact\.html"/);
-  assert.match(home, /src="\/assets\/js\/public\/home\.js"/);
-  const contact = read('contact.html');
-  assert.match(contact, /id="contact-form"/);
-  assert.match(contact, /src="\/assets\/js\/public\/contact\.js"/);
+  assert.equal(PAGES.admin['staff-management'].permission, 'staff.manage');
+  assert.equal(PAGES.admin['admin-appointments'].permission, 'admin.appoint');
+  assert.equal(PAGES.admin.settings.permission, 'settings.view');
 });
 
-test('contact service validates before writing', async () => {
-  const { initDb } = await import('../assets/js/core/db.js');
-  await initDb();
-  const { sendContactMessage } = await import('../assets/js/services/contact.js');
-  await assert.rejects(() => sendContactMessage({ name: 'A', email: 'a@b.co', topic: 'Other', message: 'x'.repeat(30) }), /name/i);
-  await assert.rejects(() => sendContactMessage({ name: 'Akosua', email: 'not-an-email', topic: 'Other', message: 'x'.repeat(30) }), /valid email/i);
-  await assert.rejects(() => sendContactMessage({ name: 'Akosua', email: 'a@b.co', topic: 'Other', message: 'too short' }), /20 characters/i);
-  const record = await sendContactMessage({
-    name: 'Akosua Boateng', email: 'akosua@example.com', topic: 'Library membership',
-    message: 'Please confirm the loan period for core mathematics textbooks this term.'
-  });
-  assert.equal(record.topic, 'Library membership');
-  assert.equal(record.status, 'new');
-});
-
-
-test('first-administrator setup is closed once an administrator exists', async () => {
-  const { initDb, repo } = await import('../assets/js/core/db.js');
-  await initDb();
-  const { administratorSetupStatus, createInitialAdministrator } = await import('../assets/js/services/setup.js');
-  const staff = await repo.list('staff', {});
-  const hasAdmin = staff.some((member) => member.role === 'super_admin');
-  const status = await administratorSetupStatus();
-  assert.equal(status.needsSetup, !hasAdmin, 'setup status follows the staff records');
-  if (hasAdmin) {
-    await assert.rejects(() => createInitialAdministrator({
-      fullName: 'Second Administrator', email: 'second.admin@example.com',
-      password: 'second2026', confirm: 'second2026'
-    }), /already has an administrator/i);
+test('the staff portal is read-only by default and has no administrative pages', () => {
+  for (const id of ['staff-management', 'admin-appointments', 'activity-logs', 'settings']) {
+    assert.equal(PAGES.staff[id], undefined, `staff portal must not expose ${id}`);
   }
-});
-
-test('only an administrator can delete a book record, and deletion removes copies', async () => {
-  const { initDb, repo } = await import('../assets/js/core/db.js');
-  await initDb();
-  const { createBook, deleteBookRecord } = await import('../assets/js/services/books.js');
-  const shelf = (await repo.list('shelves', {}))[0];
-  const admin = { uid: 'stf_akosua', role: 'super_admin', fullName: 'Test Administrator' };
-  const librarian = { uid: 'stf_kwame', role: 'librarian', fullName: 'Test Librarian' };
-  const created = await createBook({
-    title: 'Deletion Test Title', author: 'Test Author', category: 'Other', subject: 'Testing',
-    shelfId: shelf.id, totalCopies: 1, availableCopies: 1, bookCode: 'TEST-DEL-1'
-  }, admin, { copies: 1 });
-  const book = created.book;
-
-  await assert.rejects(() => deleteBookRecord(book.id, librarian), /only an administrator/i);
-  assert.ok(await repo.get('books', book.id), 'the title still exists after the refused delete');
-
-  const result = await deleteBookRecord(book.id, admin);
-  assert.equal(result.copies, 1);
-  assert.equal(await repo.get('books', book.id), null);
-  const copies = await repo.list('bookCopies', { where: [['bookId', '==', book.id]] });
-  assert.equal(copies.length, 0, 'copy records were removed');
+  assert.equal(PAGES.staff.books.permission, 'books.view');
+  assert.equal(PAGES.staff['add-book'].permission, 'books.manage');
 });

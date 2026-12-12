@@ -1,109 +1,92 @@
-# Development and testing checklist
+# Verification checklist
 
-Updated for the version 2.0 upgrade. **Statuses are honest**: "Pass (automated)"
-means a test in this repository exercises the behaviour; "Rendered" means the
-view was mounted with real demo data in jsdom; "Written, not run" means the code
-exists and is syntax-checked but has not been executed in a Firebase project or
-emulator; "Not exercised" means it needs a real browser, camera or printer.
+Status is reported honestly: **Pass (automated)** means a test exercises it in this repository; **Pass (code review)** means the code path exists and was inspected but has no automated test; **Manual** means it needs a real browser or printer.
+
+Test command:
 
 ```bash
-npm test          # 90 tests, all passing
-npm run test:views
+npm test
 ```
 
----
-
-## A. Build checklist
-
-| # | Deliverable | Status | Notes |
-| --- | --- | --- | --- |
-| 1 | Design system and responsive shell (`assets/css/main.css`) | Done | Navy/teal palette, cards, tables, charts, tabs, switches, permission matrix, ticket and print styles, mobile drawer |
-| 2 | Core layer (router shell, auth, permissions, db, backends, UI kit) | Done | IndexedDB demo backend + Firestore backend behind one contract |
-| 3 | Domain rules (circulation, reservations, recommendations, reports) | Done | Pure functions, unit-tested |
-| 4 | Services (14 existing + approvals, admin, support) | Done | 19 data-layer tests + 10 feature tests + 12 governance tests |
-| 5 | Staff console | Done | 15 views: dashboard, books, add/edit book, classification, shelves, circulation, reservations, students, digital, approvals, reports, notifications, staff management, support, settings |
-| 6 | Student portal | Done | 8 views: dashboard, catalogue, loans, reservations, digital, notifications, profile, support |
-| 7 | Public pages (landing, staff login, student login, student register) | Done | All internal links resolve; demo credentials shown only in demo mode |
-| 8 | QR / barcode generation and camera scanning | Done | Vendored qrcode, jsQR, JsBarcode; manual entry fallback |
-| 9 | Firestore rules and indexes | Written, not run | Static review only — no Firebase project, no emulator run |
-| 10 | Storage rules | Written, not run | Published-PDF gating and support attachments |
-| 11 | Cloud Functions (18 callables) | Written, not run | `node --check` passes; needs a Blaze project to deploy |
-| 12 | `firebase.json`, `.firebaserc` | Done | Hosting ignore list, security headers, emulator ports |
-| 13 | Tests (data layer, features, governance, views, interactions) | Done | 85 passing |
-| 14 | README, installation guide, security notes, this checklist | Done | Updated for approvals, appointments, permissions, tickets, classification |
+Current result: **64 passing, 0 failing**.
 
 ---
 
-## B. The 15 original feature checks
+## First administrator and sign-in
 
-| # | Check | Status | Evidence / remark |
-| --- | --- | :-: | --- |
-| 1 | Staff sign-in by role; wrong password rejected; each portal rejects the other's accounts | **Pass (automated)** | `staff and student authentication with role resolution` |
-| 2 | Student self-registration validates the ID, blocks duplicates, and the student can sign in with their ID | **Pass (automated)** | `student self-registration validates and prevents duplicate IDs` — demo backend. The Firebase path is **not exercised**. |
-| 3 | Role restrictions hold in the menu, the route guard and Security Rules | **Partly verified** | Menu + guard matrix automated (`role permissions and navigation differ by role`); per-account overrides automated. Rules are written and reviewed but **not run**. |
-| 4 | Adding a book creates copies with unique barcodes and updates shelf/title counts | **Pass (automated)** | `book creation generates copies with unique barcodes`, `book creation still produces copies and counters after the schema upgrade` |
-| 5 | Catalogue search, filters, sort and pagination behave | **Pass (automated)** | `catalogue search matches titles, authors and ISBNs…`, `pagination maths used by every table`, plus DOM interaction tests |
-| 6 | Issuing a copy blocks double loans, borrowing limits and overdue borrowers | **Pass (automated)** | `issues a copy, blocks duplicates, enforces limits…`, `borrowing limit and overdue block are enforced` |
-| 7 | Returning a copy blocks double returns and frees the copy | **Pass (automated)** | Covered by the issue/return test |
-| 8 | Renewals follow the configured policy and stop at the limit | **Pass (automated)** | `renewal rules respect the configured policy` |
-| 9 | Overdue status and days-late are computed correctly | **Pass (automated)** | `due date helper and policy defaults` |
-| 10 | Reservations: queue position, limit, hold, expiry and promotion | **Pass (automated)** | `reservation queue: positions, limits, holds and expiry` |
-| 11 | Notifications: per-recipient fan-out, unread count, targeted announcements | **Pass (automated)** | `notifications: unread counts and mark-all-read`, `announcements reach the right audience only` |
-| 12 | Digital library: PDF-only, size limit, students see published only, viewer opens | **Partly verified** | Validation and publishing automated; the student view renders the embedded viewer. **Actual PDF playback was not exercised.** Staff uploads now queue for approval. |
-| 13 | Reports reflect real data, charts render, CSV exports are valid | **Partly verified** | Reports tests pass; reports view renders with charts. **Printing and the browser download dialogue were not exercised.** |
-| 14 | QR/barcode labels: payload round-trips and label markup builds | **Partly verified** | Payload + parsing automated. **Label printing, camera scanning and Code 128 rendering were not exercised.** |
-| 15 | Settings save and immediately change circulation/reservation policy | **Pass (automated)** | `saving settings changes the policy used by circulation`; `approval rules can be switched off per action` |
+| Requirement | Status | How verified |
+| --- | --- | --- |
+| No hardcoded administrator name, email or password | Pass (automated) | `tests/pages.test.mjs` scans HTML/JS; `tests/services.test.mjs` starts from an empty database |
+| First administrator setup page with name, email, optional phone, password, confirm, authorisation checkbox | Pass (automated) | `tests/pages.test.mjs` checks fields; `tests/services.test.mjs` creates the admin |
+| Setup closes after one administrator exists | Pass (automated) | `adminSetupStatus` and duplicate setup rejection |
+| Staff login titled Library Staff Login / Tema Secondary School | Pass (automated) | `tests/pages.test.mjs` |
+| Email, password, show/hide, remember email, forgot-password help | Pass (automated) | HTML assertions; toggles and remember logic code review |
+| Password stored hashed, never plain | Pass (automated) | Sign-in compares hashes; no plain password in records (`tests/services.test.mjs`) |
+| Administrators and Library Staff are the only roles | Pass (automated) | `tests/features.test.mjs` |
+| Administrator sign-in refuses staff accounts | Pass (code review) | `admin-login.js` signs out and shows an error for non-admins |
 
----
+## Books, copies, shelves and categories
 
-## C. The upgrade checks (points 1–15 of the new specification)
+| Requirement | Status | How verified |
+| --- | --- | --- |
+| Record books manually with code, ISBN, category, subject, shelf, exact location, copies | Pass (automated) | `createBook`, `updateBook`, view render tests |
+| Search, filters and pagination | Pass (automated) | `filterBooks` tests; pagination code review |
+| Quantity counters update automatically | Pass (automated) | Cached counters rebuilt after copy status change and copy additions |
+| Copy records with unique barcodes | Pass (automated) | Barcode uniqueness and format assertions |
+| Shelves with name, code, location, description, capacity | Pass (automated) | Create/update/duplicate-code tests |
+| Seven required categories | Pass (automated) | Exact vocabulary test |
+| Category stats and filtering | Pass (code review) | Classification view renders; filtering handlers inspected |
+| Exact shelf location displayed in details | Pass (automated) | Book view render test matches `Bay C, Shelf 5` |
+| Archive, restore, permanent delete | Pass (automated) | Admin delete test, staff delete refusal |
 
-| # | Requirement | Status | Evidence / remark |
-| --- | --- | :-: | --- |
-| 1 | Add-book fields: academic level, reading purpose, language, keywords, shelf location, cover, copies | **Rendered + automated (validation)** | Book form and schema; publication-year and copy-count validation |
-| 2 | Advanced statistics from **real** records | **Rendered + automated** | Dashboard/Reports read `libraryStatistics`, loans, requests and tickets; `reports are derived from real data` |
-| 3 | Book classification workspace (subject, purpose, level, category; per-title and bulk) | **Rendered** | `#/classification`; saves go through `book.classify` requests |
-| 4 | Administrator portal and Approval Centre | **Pass (automated)** | `staff change request is queued, then applied on administrator approval`, `rejection requires a comment…`, `nobody can review their own request` |
-| 5 | Staff management with per-account permissions | **Pass (automated)** | `per-account permissions are stored as overrides`; accounts/permissions/appointments/audit tabs render |
-| 6 | Multiple administrators via appointment workflow | **Pass (automated)** | `administrator appointment needs a second administrator`; last-administrator protection automated |
-| 7 | Staff dashboard (own requests, activity, permissions, notices) | **Rendered** | `#/dashboard` staff branch; async requests load through `listRequests({requesterUid})` |
-| 8 | Settings information centre (school, system, policies, accounts, approvals, support) | **Rendered** | Six tabs; system panel reads live counts and backend status |
-| 9 | Contact / report a problem: 11 categories, statuses, printable receipt, privacy | **Pass (automated) + rendered** | `a student ticket is numbered, private and resolvable`, `support tickets reject invalid input`. **Printing was not exercised.** |
-| 10 | Activity monitoring (who did what, exportable) | **Rendered + automated** | `activity log records operations`; staff management audit tab with CSV export. **Browser download not exercised.** |
-| 11 | Database architecture for the new records | **Done** | `changeRequests`, `adminAppointments`, `supportTickets`, `settings/supportCounter`; indexes and rules written |
-| 12 | Rules updated for the new collections and tighter catalogue writes | **Written, not run** | `changeRequests`/`adminAppointments`/`supportTickets` are read-only to clients; a staff member may read only their own administrator request; books/shelves/digital/settings writes are Super Admin only |
-| 12a | Manual library information | **Done** | Librarian name, shelf count, location, opening hours and notes start blank and are saved by the administrator in Settings |
-| 12b | Request Administrator Access | **Done (demo)** | Staff request form, pending status, administrator-only approval/rejection, permissions, suspension, restoration and revocation, audited; Cloud Function and rules written |
-| 13 | Cloud Functions for the new operations | **Written, not run** | 7 new callables (15 total); `node --check` passes |
-| 14 | Tests for the new workflows | **Done** | 12 governance tests added; 85 total |
-| 15 | Documentation of deployment steps and limits | **Done** | README, INSTALLATION, SECURITY, this file |
+## Staff and administrator governance
 
----
+| Requirement | Status | How verified |
+| --- | --- | --- |
+| Create staff accounts with role assignment | Pass (automated) | New accounts are always Library Staff; test asserts role |
+| Activate, suspend and restore accounts | Pass (automated) | Suspension blocks sign-in; restoration allows it |
+| Password reset by administrator | Pass (automated) | Old password rejected, new password works |
+| Extra permissions for staff | Pass (automated) | Overrides stored and unknown keys ignored |
+| Administrator rights never auto-granted | Pass (automated) | Pending request leaves role unchanged |
+| Only a different administrator approves | Pass (automated) | Self-review and own-proposal refusals |
+| Reject leaves the applicant as staff | Pass (automated) | Rejection test |
+| View administrators, demote, suspend | Pass (automated) | Demotion and last-admin guards |
+| Last active administrator protection | Pass (automated) | Suspend/demote refusal tests |
+| Activity log with administrator decisions | Pass (automated) | Audit action assertions |
+| Activity CSV export | Pass (code review) | Uses the tested `downloadCsv` helper; no browser download test |
 
-## D. Additional checks run
+## Library settings and backup
 
-| Check | Status |
-| --- | --- |
-| The real portal shell boots: sidebar, topbar, dashboard, then routes to Books | Pass (automated, jsdom) |
-| All 15 staff views render with the demo dataset | Pass (automated, jsdom) |
-| All 8 student views render with the demo dataset | Pass (automated, jsdom) |
-| Both route tables expose approvals, classification, support, staff and settings | Pass (automated) |
-| Book edit form loads an existing book | Pass (automated) |
-| Every HTTP route and static asset returns 200 from the dev server | Pass (spot-checked routes, CSS, JS, vendor libs, images) |
-| ES module graph bundles cleanly (no missing exports, no duplicate keys) | Pass (esbuild, new views and shared modules) |
-| Demo mode never enables open Security Rules | Pass (no `allow read, write: if true` in any rules file) |
+| Requirement | Status | How verified |
+| --- | --- | --- |
+| Library information starts blank apart from the official contact email | Pass (automated) | Default settings test; view renders "Not Recorded Yet" |
+| School name, library name, librarian, email, location, phone, shelves, hours, notes | Pass (automated) | Save and reload settings test |
+| Official email tsslibrarymanagement@gmail.com shown | Pass (automated) | Settings source and view |
+| Backup includes records and accounts | Pass (automated) | Snapshot assertions |
+| Restore replaces the database | Pass (automated) | Removed and post-backup records disappear after restore |
+| Invalid backup rejected | Pass (automated) | Application/format checks |
+| Backup file download / upload in a real browser | Manual | No headless browser; service layer tested |
+| Full reset returns to setup | Pass (code review) | `resetLocalData` tested (`resetDatabase` uses it); redirect manual |
 
-### Known gaps (deliberately not claimed)
+## Structure, offline and design
 
-* The app has **not** been deployed to Firebase: no credentials were available.
-* Firestore/Storage rules and Cloud Functions have **not** been executed against
-  the emulator or a live project; the new functions mirror the demo services but
-  are unproven server-side.
-* Browser-only interactions (printing, CSV download, camera scanning, PDF
-  playback, desktop notifications) are implemented but were **not** driven
-  through a real browser here.
-* Demo data lives in the browser's IndexedDB; it is per-browser and is not shared
-  between devices.
-* In demo mode the approval gate is enforced by the service layer; only Firebase
-  mode backs it with rules and functions.
-* "Recommended for You" is a deterministic rule set, not machine learning.
+| Requirement | Status | How verified |
+| --- | --- | --- |
+| Multi-page HTML, one file per module | Pass (automated) | Registry/document/link tests |
+| Every internal link and asset exists | Pass (automated) | Disk resolution test |
+| No student portal, registration or accounts | Pass (automated) | Deleted paths and source scan |
+| No Firebase, Firestore, external API or online auth | Pass (automated) | Source scan and absence of Firebase files |
+| Records persist across close/reopen | Pass (code review) | IndexedDB persistence; no browser restart test |
+| Responsive sidebar/top bar | Manual | CSS inspection |
+| Navy/teal/white, no images or cover art | Pass (code review) | Plain text cover tiles, logo only |
+| Loading, empty and error states | Pass (code review) | Shared UI helpers used by views |
+| Barcode/QR label printing | Manual | Print dialog required |
+| Sign-in show/hide and remember-me behaviour | Manual | DOM handlers present; no browser interaction test |
+
+## Known limitations
+
+1. **Single browser, single computer.** Data is not shared between computers. A shared record set requires one library computer.
+2. **No email.** Password reset is done by an administrator in person; there is no reset email.
+3. **No automated browser tests.** Backup download/upload, printing and remember-me were not exercised in a real browser.
+4. **Local administrator risk.** A Windows administrator can inspect or alter local browser data. Physical/Windows security is part of the system's security.
+5. **The Google Fonts request is optional.** Without internet the browser falls back to the system sans-serif font; no functionality is affected.

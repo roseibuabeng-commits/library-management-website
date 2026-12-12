@@ -14,7 +14,6 @@ import {
   listBooks, listAllCopies, filterBooks, bookCategoryOptions, bookSubjectOptions, archiveBook, restoreBook, deleteBookRecord
 } from '../../services/books.js';
 import { listShelves } from '../../services/shelves.js';
-import { runProtectedChange } from '../../portal/approval.js';
 import { pageHref } from '../../portal/links.js';
 
 export const title = 'Books Collection';
@@ -73,7 +72,7 @@ export async function render(container, ctx) {
             <select class="select" id="filter-availability" aria-label="Filter by availability">
               <option value="">Any availability</option>
               <option value="available">Available now</option>
-              <option value="unavailable">All copies out</option>
+              <option value="unavailable">No copies available</option>
             </select>
             <select class="select" id="filter-status" aria-label="Filter by record status">
               <option value="active">Active records</option>
@@ -84,7 +83,7 @@ export async function render(container, ctx) {
               <option value="title">Title A–Z</option>
               <option value="title-desc">Title Z–A</option>
               <option value="newest">Newest first</option>
-              <option value="popular">Most borrowed</option>
+              <option value="code">Book code</option>
               <option value="available">Most available</option>
             </select>
           </div>
@@ -122,7 +121,7 @@ export async function render(container, ctx) {
               <th>Shelf</th>
               <th class="num">Total</th>
               <th class="num">Available</th>
-              <th class="num">Borrowed</th>
+              <th class="num">Unavailable</th>
               <th class="num">On shelf</th>
               <th>Status</th>
               <th>Added</th>
@@ -147,15 +146,15 @@ export async function render(container, ctx) {
                   <td class="small">${shelf ? `${esc(shelf.name)}<br><span class="row-sub">${esc(book.shelfLocation || shelf.location)}</span>` : '<span class="muted">Unassigned</span>'}</td>
                   <td class="num">${formatNumber(book.totalCopies)}</td>
                   <td class="num"><strong style="color:${num(book.availableCopies) ? 'var(--green-600)' : 'var(--amber-600)'}">${formatNumber(book.availableCopies)}</strong></td>
-                  <td class="num">${formatNumber(book.borrowedCopies)}</td>
+                  <td class="num">${formatNumber(book.unavailableCopies ?? Math.max(0, num(book.totalCopies) - num(book.availableCopies)))}</td>
                   <td class="num">${formatNumber(book.onShelfCopies ?? book.availableCopies)}</td>
                   <td>${statusBadge(book.status || 'active', 'book')}</td>
                   <td class="small muted">${formatDate(book.addedAt)}</td>
                   <td class="actions">
                     <div class="row" style="justify-content:flex-end;gap:.25rem">
                       <button type="button" class="btn-icon" data-action="view" title="View details" aria-label="View ${esc(book.title)}">${icon('eye')}</button>
-                      ${can(user, 'books.manage') ? `<button type="button" class="btn-icon" data-action="edit" title="Edit" aria-label="Edit ${esc(book.title)}">${icon('edit')}</button>` : ''}
-                      ${can(user, 'books.manage') ? `<button type="button" class="btn-icon" data-action="${book.status === 'archived' ? 'restore' : 'archive'}" title="${book.status === 'archived' ? 'Restore' : 'Archive'}" aria-label="${book.status === 'archived' ? 'Restore' : 'Archive'} ${esc(book.title)}">${icon(book.status === 'archived' ? 'undo' : 'archive')}</button>` : ''}
+                      ${can(user, 'books.edit') ? `<button type="button" class="btn-icon" data-action="edit" title="Edit" aria-label="Edit ${esc(book.title)}">${icon('edit')}</button>` : ''}
+                      ${can(user, 'books.archive') ? `<button type="button" class="btn-icon" data-action="${book.status === 'archived' ? 'restore' : 'archive'}" title="${book.status === 'archived' ? 'Restore' : 'Archive'}" aria-label="${book.status === 'archived' ? 'Restore' : 'Archive'} ${esc(book.title)}">${icon(book.status === 'archived' ? 'undo' : 'archive')}</button>` : ''}
                       ${isAdministrator(user) ? `<button type="button" class="btn-icon" data-action="delete" title="Delete permanently" aria-label="Delete ${esc(book.title)} permanently" style="color:var(--red-500,#d92d20)">${icon('trash')}</button>` : ''}
                     </div>
                   </td>
@@ -179,28 +178,25 @@ export async function render(container, ctx) {
         const action = btn.dataset.action;
         const book = books.find((b) => b.id === bookId);
         if (action === 'view') {
-          openBookDetail({ bookId, user, portal: 'staff', onChanged: () => ctx.refresh() });
+          openBookDetail({ bookId, user, portal: isAdministrator(user) ? 'admin' : 'staff', onChanged: () => ctx.refresh() });
         } else if (action === 'edit') {
           ctx.navigate(`books/${bookId}/edit`);
         } else if (action === 'archive') {
           const ok = await confirmDialog({
             title: 'Archive this title?',
-            message: `“${book.title}” will be removed from the active catalogue. Copies already on loan must be returned first.`,
+            message: `“${book.title}” will be removed from the active catalogue. Its records stay in the database and can be restored later.`,
             confirmLabel: 'Archive title'
           });
           if (!ok) return;
           try {
-            const run = await runProtectedChange({
-              user, key: 'bookArchive', type: 'book.archive', targetId: bookId,
-              targetLabel: book.title, before: book, proposed: { status: 'archived' },
-              direct: () => archiveBook(bookId, user), successMessage: 'Title archived.'
-            });
-            if (run.status !== 'cancelled') ctx.refresh();
+            await archiveBook(bookId, user);
+            toast('Title archived.', 'success');
+            ctx.refresh();
           } catch (err) { toast(err.message, 'error'); }
         } else if (action === 'delete') {
           const ok = await confirmDialog({
             title: 'Delete this book permanently?',
-            message: `The title “${book.title}” and its ${num(book.totalCopies)} copy record(s) will be deleted. Circulation history keeps the title text, but the copies and their barcodes cannot be recovered. Archive instead if you only want to take it off the shelves.`,
+            message: `The title “${book.title}” and its ${num(book.totalCopies)} physical copy record(s) will be deleted. This cannot be undone unless you restore a backup. Archive instead if you only want to take it off the shelves.`,
             confirmLabel: 'Delete permanently',
             danger: true
           });
@@ -212,12 +208,9 @@ export async function render(container, ctx) {
           } catch (err) { toast(err.message, 'error'); }
         } else if (action === 'restore') {
           try {
-            const run = await runProtectedChange({
-              user, key: 'bookArchive', type: 'book.restore', targetId: bookId,
-              targetLabel: book.title, before: book, proposed: { status: 'active' },
-              direct: () => restoreBook(bookId, user), successMessage: 'Title restored to the active collection.'
-            });
-            if (run.status !== 'cancelled') ctx.refresh();
+            await restoreBook(bookId, user);
+            toast('Title restored to the active collection.', 'success');
+            ctx.refresh();
           } catch (err) { toast(err.message, 'error'); }
         }
       }));
@@ -260,7 +253,7 @@ export async function render(container, ctx) {
       Year: book.publicationYear || '',
       TotalCopies: book.totalCopies,
       AvailableCopies: book.availableCopies,
-      BorrowedCopies: book.borrowedCopies,
+      UnavailableCopies: book.unavailableCopies ?? Math.max(0, num(book.totalCopies) - num(book.availableCopies)),
       Status: book.status,
       Added: formatDate(book.addedAt)
     }));

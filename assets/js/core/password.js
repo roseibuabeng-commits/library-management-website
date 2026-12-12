@@ -1,7 +1,8 @@
 /**
- * Password hashing for the offline demo backend.
- * Production uses Firebase Authentication — passwords never reach Firestore.
- * Here we use PBKDF2-SHA-256 (WebCrypto) with a per-account random salt.
+ * Password hashing for the offline system.
+ *
+ * Plain passwords are never stored. Each account keeps a random salt and a
+ * PBKDF2-SHA-256 hash computed with WebCrypto.
  */
 const ITERATIONS = 120000;
 

@@ -9,8 +9,6 @@ import {
 import { escapeHtml as esc, formatNumber, num, percent } from '../../core/util.js';
 import { can } from '../../core/permissions.js';
 import { listShelves, createShelf, updateShelf, archiveShelf, restoreShelf, DEFAULT_SHELF_TEMPLATES } from '../../services/shelves.js';
-import { runProtectedChange, askChangeReason } from '../../portal/approval.js';
-import { approvalNeeded, submitChange } from '../../services/approvals.js';
 import { pageHref } from '../../portal/links.js';
 
 export const title = 'Library Shelves';
@@ -50,7 +48,7 @@ export async function render(container, ctx) {
 
     <div class="alert alert-info mb-3">
       ${icon('info')}
-      <div>The shelf location shown here is displayed to students when they search the catalogue, so keep the location text specific: <strong>Bay C · Shelves 1–4</strong>.</div>
+      <div>The shelf location shown here is displayed with every copy on the shelf, so keep the location text specific: <strong>Bay C · Shelves 1–4</strong>.</div>
     </div>
 
     <div class="card section">
@@ -175,18 +173,11 @@ export async function render(container, ctx) {
           if (!valid) return;
           setButtonLoading(btn, true, 'Saving…');
           try {
-            const run = shelf
-              ? await runProtectedChange({
-                  user: ctx.user, key: 'shelfMove', type: 'shelf.update', targetId: shelf.id,
-                  targetLabel: values.name, before: shelf, proposed: { patch: values },
-                  direct: () => updateShelf(shelf.id, values, ctx.user), successMessage: 'Shelf updated.'
-                })
-              : await runProtectedChange({
-                  user: ctx.user, key: 'shelfMove', type: 'shelf.create',
-                  targetLabel: values.name, proposed: { shelf: values },
-                  direct: () => createShelf(values, ctx.user), successMessage: 'Shelf created.'
-                });
-            if (run.status !== 'cancelled') { close(); ctx.refresh(); }
+            if (shelf) await updateShelf(shelf.id, values, ctx.user);
+            else await createShelf(values, ctx.user);
+            toast(shelf ? 'Shelf updated.' : 'Shelf created.', 'success');
+            close();
+            ctx.refresh();
           } catch (err) {
             toast(err.message, 'error');
             setButtonLoading(btn, false);
@@ -206,21 +197,10 @@ export async function render(container, ctx) {
     });
     if (!ok) return;
     try {
-      const gated = await approvalNeeded(ctx.user, 'shelfMove');
-      const reason = gated ? await askChangeReason({ title: 'Create the standard shelves', message: 'One request per shelf will be sent to the Approval Centre.' }) : '';
-      if (gated && !reason) return;
       for (const shelf of DEFAULT_SHELF_TEMPLATES) {
-        const payload = { ...shelf, capacity: 200, description: '' };
-        if (gated) {
-          await submitChange({
-            type: 'shelf.create', targetLabel: payload.name, proposed: { shelf: payload },
-            reason, actor: ctx.user
-          });
-        } else {
-          await createShelf(payload, ctx.user);
-        }
+        await createShelf({ ...shelf, capacity: 200, description: '' }, ctx.user);
       }
-      toast(gated ? 'Shelves submitted for approval.' : 'Standard shelves created.', gated ? 'info' : 'success');
+      toast('Standard shelves created.', 'success');
       ctx.refresh();
     } catch (err) { toast(err.message, 'error'); }
   });
@@ -238,24 +218,17 @@ export async function render(container, ctx) {
     });
     if (!ok) return;
     try {
-      const run = await runProtectedChange({
-        user: ctx.user, key: 'shelfMove', type: 'shelf.archive', targetId: shelf.id,
-        targetLabel: shelf.name, before: shelf, proposed: { status: 'archived' },
-        direct: () => archiveShelf(shelf.id, ctx.user), successMessage: 'Shelf archived.'
-      });
-      if (run.status !== 'cancelled') ctx.refresh();
+      await archiveShelf(shelf.id, ctx.user);
+      toast('Shelf archived.', 'success');
+      ctx.refresh();
     } catch (err) { toast(err.message, 'error'); }
   }));
 
   container.querySelectorAll('[data-restore]').forEach((btn) => btn.addEventListener('click', async () => {
     try {
-      const shelf = shelves.find((s) => s.id === btn.dataset.restore);
-      const run = await runProtectedChange({
-        user: ctx.user, key: 'shelfMove', type: 'shelf.update', targetId: btn.dataset.restore,
-        targetLabel: shelf ? shelf.name : 'Shelf', before: shelf, proposed: { status: 'active' },
-        direct: () => restoreShelf(btn.dataset.restore, ctx.user), successMessage: 'Shelf restored.'
-      });
-      if (run.status !== 'cancelled') ctx.refresh();
+      await restoreShelf(btn.dataset.restore, ctx.user);
+      toast('Shelf restored.', 'success');
+      ctx.refresh();
     } catch (err) { toast(err.message, 'error'); }
   }));
 

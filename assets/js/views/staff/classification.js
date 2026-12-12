@@ -1,85 +1,81 @@
 /**
- * Book preference & classification workspace.
- *
- * Subject, category, academic level and reading purpose are first-class fields
- * on every title, so the catalogue can be sliced for lessons, reading lists and
- * recommendations. Reclassifying a title is a change request for staff and an
- * immediate, audited action for an administrator.
+ * Categories & classification: the seven reading areas used by the catalogue,
+ * plus subject, academic level and reading purpose. Administrators (or staff
+ * with the reclassify permission) can update a title's classification.
  */
 import { repo } from '../../core/db.js';
 import { icon } from '../../core/icons.js';
-import { badge, emptyState, openModal, toast, paginate, paginationHtml } from '../../core/ui.js';
-import { escapeHtml as esc, debounce, formatNumber, num, truncate } from '../../core/util.js';
-import { can, isAdministrator } from '../../core/permissions.js';
-import { barChart, hbarChart, donutChart } from '../../core/charts.js';
-import { distribution } from '../../domain/reports.js';
-import { ACADEMIC_LEVELS, READING_PURPOSES, DEFAULT_CATEGORIES } from '../../services/books.js';
-import { submitChange, requestMeta } from '../../services/approvals.js';
+import { emptyState, openModal, toast, paginate, paginationHtml, setButtonLoading } from '../../core/ui.js';
+import { escapeHtml as esc, debounce, formatNumber, truncate } from '../../core/util.js';
+import { can } from '../../core/permissions.js';
+import { hbarChart, donutChart } from '../../core/charts.js';
+import { ACADEMIC_LEVELS, READING_PURPOSES, DEFAULT_CATEGORIES, updateBook } from '../../services/books.js';
 import { listShelves } from '../../services/shelves.js';
 import { pageHref } from '../../portal/links.js';
 
 export const title = 'Book Classification';
 export const permission = 'classification.view';
 
+const PREFERENCE_GROUPS = [
+  { key: 'mathematics', label: 'Mathematics', test: (text) => /math/i.test(text) },
+  { key: 'science', label: 'Science', test: (text) => /physics|chemistry|biology|science|ict|agric/i.test(text) },
+  { key: 'english', label: 'English & Literature', test: (text) => /english|literature/i.test(text) },
+  { key: 'reference', label: 'Dictionaries & Reference', test: (text) => /dictionar|reference|encyclop/i.test(text) },
+  { key: 'atlas', label: 'Atlas & Geography', test: (text) => /atlas|geograph/i.test(text) },
+  { key: 'newspapers', label: 'Newspapers & General Knowledge', test: (text) => /newspaper|periodical|general|current affairs/i.test(text) },
+  { key: 'other', label: 'Other', test: () => true }
+];
+
+function groupFor(book) {
+  const text = `${book.category || ''} ${book.subject || ''}`;
+  return PREFERENCE_GROUPS.find((group) => group.test(text));
+}
+
 export async function render(container, ctx) {
   const user = ctx.user;
-  const [books, copies, shelves, loans] = await Promise.all([
+  const [books, copies, shelves] = await Promise.all([
     repo.list('books', {}),
     repo.list('bookCopies', {}),
-    listShelves(),
-    repo.list('loans', {})
+    listShelves()
   ]);
-
-  const state = { q: '', group: '', subject: '', category: '', level: '', purpose: '', page: 1, perPage: 12 };
-  const active = books.filter((b) => b.status !== 'archived');
-
-  // The seven reading areas the school asked to see. A title belongs to the
-  // first group that matches its category or subject; everything else is Other.
-  const PREFERENCE_GROUPS = [
-    { key: 'mathematics', label: 'Mathematics', test: (text) => /math/i.test(text) },
-    { key: 'science', label: 'Science', test: (text) => /physics|chemistry|biology|science|ict|agric/i.test(text) },
-    { key: 'english', label: 'English and Literature', test: (text) => /english|literature/i.test(text) },
-    { key: 'reference', label: 'Dictionaries and Reference', test: (text) => /dictionar|reference|encyclop/i.test(text) },
-    { key: 'atlas', label: 'Atlas and Geography', test: (text) => /atlas|geograph/i.test(text) },
-    { key: 'newspapers', label: 'Newspapers and General Knowledge', test: (text) => /newspaper|periodical|general|current affairs/i.test(text) }
-  ];
-  function groupFor(book) {
-    const text = `${book.category || ''} ${book.subject || ''}`;
-    return PREFERENCE_GROUPS.find((group) => group.test(text)) || { key: 'other', label: 'Other' };
-  }
+  const canClassify = can(user, 'classification.manage');
+  const state = { q: '', group: '', category: '', shelfId: '', page: 1, perPage: 12 };
+  const active = books.filter((book) => book.status !== 'archived');
+  const shelfMap = new Map(shelves.map((shelf) => [shelf.id, shelf]));
   const copiesByBook = new Map();
   for (const copy of copies) copiesByBook.set(copy.bookId, (copiesByBook.get(copy.bookId) || 0) + 1);
-  const groupCounts = [...PREFERENCE_GROUPS, { key: 'other', label: 'Other' }].map((group) => {
-    const titles = active.filter((book) => groupFor(book).key === group.key);
-    return { ...group, titles: titles.length, copies: titles.reduce((sum, book) => sum + (copiesByBook.get(book.id) || 0), 0) };
+
+  function rowsFor(all = active) {
+    return all.map((book) => ({ book, group: groupFor(book), copies: copiesByBook.get(book.id) || 0 }));
+  }
+  const allRows = rowsFor();
+  const categories = [...new Set([...DEFAULT_CATEGORIES, ...active.map((book) => book.category)])].filter(Boolean).sort();
+  const totals = PREFERENCE_GROUPS.map((group) => {
+    const rows = allRows.filter((row) => row.group.key === group.key);
+    return { ...group, titles: rows.length, copies: rows.reduce((sum, row) => sum + row.copies, 0) };
   });
-
-  const subjectRows = distribution(books, copies, (book) => book.subject || 'Unclassified');
-  const categoryRows = distribution(books, copies, (book) => book.category || 'Unclassified', { useCopies: false });
-  const levelRows = distribution(books, copies, (book) => book.academicLevel || 'Not set', { useCopies: false });
-  const purposeRows = distribution(books, copies, (book) => book.readingPurpose || 'Not set', { useCopies: false });
-  const unclassified = active.filter((b) => !b.academicLevel || !b.readingPurpose).length;
-  const demand = new Map();
-  for (const loan of loans) demand.set(loan.bookId, (demand.get(loan.bookId) || 0) + 1);
-  const popular = [...active].sort((a, b) => (demand.get(b.id) || 0) - (demand.get(a.id) || 0)).slice(0, 5);
-
-  const subjects = Array.from(new Set([...active.map((b) => b.subject), 'General Knowledge'])).filter(Boolean).sort();
-  const categories = Array.from(new Set([...DEFAULT_CATEGORIES, ...active.map((b) => b.category)])).filter(Boolean).sort();
+  const categoryRows = categories
+    .map((category) => ({ label: category, value: active.filter((book) => book.category === category).length }))
+    .filter((row) => row.value)
+    .sort((a, b) => b.value - a.value);
+  const shelfRows = shelves.filter((shelf) => !shelf.archived)
+    .map((shelf) => ({ label: shelf.name, value: copies.filter((copy) => copy.shelfId === shelf.id).length }))
+    .sort((a, b) => b.value - a.value)
+    .slice(0, 8);
 
   container.innerHTML = `
     <div class="page-header">
       <div>
-        <h1>Book preferences &amp; categories</h1>
-        <p>The seven reading areas used by the catalogue, plus academic level and reading purpose.</p>
+        <h1>Categories &amp; classification</h1>
+        <p>${formatNumber(active.length)} titles arranged into ${PREFERENCE_GROUPS.length} reading categories, plus subject, level and reading purpose.</p>
       </div>
       <div class="actions">
-        ${can(user, 'books.manage') ? `<button type="button" class="btn btn-primary" id="bulk-classify">${icon('filter')} Classify titles</button>` : ''}
         <a class="btn btn-secondary" href="${pageHref('books')}">${icon('books')} Catalogue</a>
       </div>
     </div>
 
     <div class="pref-grid mb-3">
-      ${groupCounts.map((group) => `
+      ${totals.map((group) => `
         <button type="button" class="pref-card ${state.group === group.key ? 'is-active' : ''}" data-group="${group.key}" aria-pressed="${state.group === group.key}">
           <span class="pref-label">${esc(group.label)}</span>
           <span class="pref-value">${formatNumber(group.titles)}</span>
@@ -89,62 +85,42 @@ export async function render(container, ctx) {
 
     <div class="dashboard-grid mb-3">
       <div class="card">
-        <div class="card-header"><h2>Distribution by subject</h2></div>
-        <div class="card-body">${hbarChart({ rows: subjectRows.slice(0, 8), ariaLabel: 'Copies per subject' })}</div>
-      </div>
-      <div class="card">
-        <div class="card-header"><h2>By reading purpose</h2></div>
+        <div class="card-header"><h2>Titles by category</h2></div>
         <div class="card-body">
-          <div class="donut-wrap">
-            ${donutChart({
-              segments: purposeRows.map((row) => ({ label: row.label, value: row.value })),
-              centerValue: formatNumber(active.length),
-              centerLabel: 'titles',
-              size: 168,
-              ariaLabel: 'Titles by reading purpose'
-            })}
-          </div>
+          ${categoryRows.length ? hbarChart({ rows: categoryRows, ariaLabel: 'Titles per category' }) : '<p class="small muted">No categories recorded yet.</p>'}
         </div>
       </div>
-    </div>
-
-    <div class="grid grid-2 mb-3">
       <div class="card">
-        <div class="card-header"><h2>Academic levels</h2></div>
-        <div class="card-body">${barChart({
-          labels: levelRows.map((row) => row.label),
-          series: [{ name: 'Titles', values: levelRows.map((row) => row.value), color: '#0b2545' }],
-          height: 190,
-          ariaLabel: 'Titles per academic level'
-        })}</div>
-      </div>
-      <div class="card">
-        <div class="card-header"><h2>Categories</h2></div>
-        <div class="card-body">${barChart({
-          labels: categoryRows.slice(0, 7).map((row) => row.label),
-          series: [{ name: 'Titles', values: categoryRows.slice(0, 7).map((row) => row.value), color: '#0e8a96' }],
-          height: 190,
-          ariaLabel: 'Titles per category'
-        })}</div>
+        <div class="card-header"><h2>Copies by shelf</h2><a class="link" href="${pageHref('shelves')}">Shelves</a></div>
+        <div class="card-body">
+          ${shelfRows.length ? `<div class="donut-wrap">${donutChart({
+            segments: shelfRows, centerValue: formatNumber(copies.length), centerLabel: 'copies', size: 168, ariaLabel: 'Copies per shelf'
+          })}</div>` : '<p class="small muted">No shelves recorded yet.</p>'}
+        </div>
       </div>
     </div>
 
     <div class="card">
-      <div class="card-header"><h2>Titles</h2><span class="small muted" id="class-count"></span></div>
-      <div class="card-body">
-        <div class="toolbar mb-2">
-          <div class="search-input grow">${icon('search')}
+      <div class="card-header">
+        <div class="toolbar grow">
+          <div class="search-input grow">
+            ${icon('search')}
             <input class="input" id="class-search" type="search" placeholder="Search title, author, subject…" aria-label="Search titles">
           </div>
           <div class="filters">
-            <select class="select" id="f-subject" aria-label="Subject"><option value="">All subjects</option>${subjects.map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join('')}</select>
-            <select class="select" id="f-category" aria-label="Category"><option value="">All categories</option>${categories.map((c) => `<option value="${esc(c)}">${esc(c)}</option>`).join('')}</select>
-            <select class="select" id="f-level" aria-label="Academic level"><option value="">All levels</option>${ACADEMIC_LEVELS.map((l) => `<option value="${esc(l)}">${esc(l)}</option>`).join('')}</select>
-            <select class="select" id="f-purpose" aria-label="Reading purpose"><option value="">All purposes</option>${READING_PURPOSES.map((p) => `<option value="${esc(p)}">${esc(p)}</option>`).join('')}</select>
+            <select class="select" id="class-category" aria-label="Filter by category">
+              <option value="">All categories</option>
+              ${categories.map((category) => `<option value="${esc(category)}">${esc(category)}</option>`).join('')}
+            </select>
+            <select class="select" id="class-shelf" aria-label="Filter by shelf">
+              <option value="">All shelves</option>
+              ${shelves.filter((shelf) => !shelf.archived).map((shelf) => `<option value="${esc(shelf.id)}">${esc(shelf.name)}</option>`).join('')}
+            </select>
+            <button type="button" class="btn btn-ghost btn-sm" id="clear-class">Clear</button>
           </div>
         </div>
-        <div id="class-results"></div>
       </div>
+      <div class="card-body tight" id="class-results"></div>
     </div>
   `;
 
@@ -152,238 +128,164 @@ export async function render(container, ctx) {
 
   function filtered() {
     const q = state.q.trim().toLowerCase();
-    return active.filter((book) => {
-      if (state.group && groupFor(book).key !== state.group) return false;
-      if (state.subject && book.subject !== state.subject) return false;
+    return allRows.filter(({ book, group }) => {
+      if (state.group && group.key !== state.group) return false;
       if (state.category && book.category !== state.category) return false;
-      if (state.level && (book.academicLevel || 'All levels') !== state.level) return false;
-      if (state.purpose && (book.readingPurpose || '') !== state.purpose) return false;
-      if (q && ![book.title, book.author, book.subject, book.category, book.isbn].join(' ').toLowerCase().includes(q)) return false;
-      return true;
+      if (state.shelfId && book.shelfId !== state.shelfId) return false;
+      if (!q) return true;
+      return [book.title, book.author, book.subject, book.category, book.bookCode, book.isbn]
+        .some((value) => String(value || '').toLowerCase().includes(q));
     });
   }
 
   function renderTable() {
     const rows = filtered();
-    const pageData = paginate(rows, state.page, state.perPage);
-    container.querySelector('#class-count').textContent = `${rows.length} ${rows.length === 1 ? 'title' : 'titles'}`;
     if (!rows.length) {
-      results.innerHTML = emptyState({ iconName: 'filter', title: 'No titles match', message: 'Clear the filters or add a new title to the catalogue.' });
+      results.innerHTML = emptyState({
+        iconName: 'filter', title: 'No titles match these filters',
+        message: 'Clear the search or choose another category.',
+        action: '<button type="button" class="btn btn-secondary" id="empty-clear">Clear filters</button>'
+      });
+      results.querySelector('#empty-clear')?.addEventListener('click', clearFilters);
       return;
     }
+    const pageData = paginate(rows, state.page, state.perPage);
     results.innerHTML = `
-      <div class="table-wrap">
-        <table class="table">
-          <thead><tr><th>Title</th><th>Subject</th><th>Category</th><th>Level</th><th>Purpose</th><th class="right">Copies</th><th class="actions"></th></tr></thead>
-          <tbody>
-            ${pageData.items.map((book) => `
-              <tr>
-                <td><span class="row-title">${esc(truncate(book.title, 44))}</span><span class="row-sub">${esc(book.author)} · ${esc(book.bookCode || '')}</span></td>
-                <td class="small">${esc(book.subject || '—')}</td>
-                <td class="small">${esc(book.category || '—')}</td>
-                <td class="small">${book.academicLevel ? `<span class="badge badge-blue no-dot">${esc(book.academicLevel)}</span>` : '<span class="badge badge-amber no-dot">Not set</span>'}</td>
-                <td class="small">${book.readingPurpose ? esc(book.readingPurpose) : '<span class="muted">Not set</span>'}</td>
-                <td class="right small">${formatNumber(book.totalCopies)} <span class="muted">(${formatNumber(demand.get(book.id) || 0)} loans)</span></td>
-                <td class="actions">
-                  ${can(user, 'books.edit') ? `<button type="button" class="btn btn-secondary btn-sm" data-classify="${esc(book.id)}">${icon('filter')} Classify</button>` : ''}
-                </td>
-              </tr>`).join('')}
-          </tbody>
-        </table>
-      </div>
-      ${paginationHtml(pageData)}`;
+      <div class="table-wrap"><table class="table">
+        <thead><tr><th style="min-width:240px">Title</th><th>Category</th><th>Subject</th><th>Shelf</th><th class="right">Copies</th><th>Level</th><th class="actions">Actions</th></tr></thead>
+        <tbody>${pageData.items.map(({ book, group, copies: count }) => {
+          const shelf = shelfMap.get(book.shelfId);
+          return `<tr>
+            <td><span class="row-title">${esc(truncate(book.title, 52))}</span><span class="row-sub">${esc(book.author || '')} · ${esc(group.label)}</span></td>
+            <td class="small">${esc(book.category || '—')}</td>
+            <td class="small">${esc(book.subject || '—')}</td>
+            <td class="small">${shelf ? `${esc(shelf.name)}<br><span class="row-sub">${esc(book.shelfLocation || shelf.location)}</span>` : '<span class="muted">Unassigned</span>'}</td>
+            <td class="right">${formatNumber(count)}</td>
+            <td class="small">${esc(book.academicLevel || 'Not set')}</td>
+            <td class="actions"><button type="button" class="btn-icon" data-classify="${esc(book.id)}" title="${canClassify ? 'Change classification' : 'View classification'}" aria-label="Classification for ${esc(book.title)}">${icon(canClassify ? 'edit' : 'eye')}</button></td>
+          </tr>`;
+        }).join('')}</tbody>
+      </table></div>
+      ${paginationHtml({ ...pageData, total: rows.length })}`;
 
     results.querySelectorAll('[data-page]').forEach((btn) => btn.addEventListener('click', () => {
       state.page = Number(btn.dataset.page);
       renderTable();
     }));
     results.querySelectorAll('[data-classify]').forEach((btn) => btn.addEventListener('click', () => {
-      openClassify([active.find((b) => b.id === btn.dataset.classify)].filter(Boolean));
+      const book = active.find((item) => item.id === btn.dataset.classify);
+      if (book) openClassify(book, canClassify);
     }));
   }
 
-  function openClassify(selection) {
-    const book = selection[0];
-    if (!book) return;
-    const modal = openModal({
-      title: 'Classify title',
-      subtitle: book.title,
-      size: 'lg',
+  function refreshCards() {
+    container.querySelectorAll('[data-group]').forEach((card) => {
+      const on = card.dataset.group === state.group;
+      card.classList.toggle('is-active', on);
+      card.setAttribute('aria-pressed', String(on));
+    });
+  }
+
+  function clearFilters() {
+    state.q = '';
+    state.group = '';
+    state.category = '';
+    state.shelfId = '';
+    state.page = 1;
+    container.querySelector('#class-search').value = '';
+    container.querySelector('#class-category').value = '';
+    container.querySelector('#class-shelf').value = '';
+    refreshCards();
+    renderTable();
+  }
+
+  function openClassify(book, editable) {
+    const shelf = shelfMap.get(book.shelfId);
+    openModal({
+      title: editable ? 'Change classification' : 'Book classification',
+      subtitle: `${book.title} · ${book.bookCode}`,
       body: `
+        <div class="alert alert-info">${icon('info')}<div>Category groups the title on the categories page. Subject, level and reading purpose help staff find suitable titles.</div></div>
         <div class="form-grid">
           <div class="field">
-            <label for="c-subject">Subject</label>
-            <input class="input" id="c-subject" value="${esc(book.subject || '')}" list="subject-list">
-            <datalist id="subject-list">${subjects.map((s) => `<option value="${esc(s)}">`).join('')}</datalist>
-          </div>
-          <div class="field">
-            <label for="c-category">Category</label>
-            <select class="select" id="c-category">${categories.map((c) => `<option value="${esc(c)}" ${c === book.category ? 'selected' : ''}>${esc(c)}</option>`).join('')}</select>
-          </div>
-          <div class="field">
-            <label for="c-level">Academic level</label>
-            <select class="select" id="c-level">${ACADEMIC_LEVELS.map((l) => `<option value="${esc(l)}" ${l === book.academicLevel ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>
-          </div>
-          <div class="field">
-            <label for="c-purpose">Reading purpose</label>
-            <select class="select" id="c-purpose">${READING_PURPOSES.map((p) => `<option value="${esc(p)}" ${p === book.readingPurpose ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>
-          </div>
-          <div class="field">
-            <label for="c-shelf">Shelf</label>
-            <select class="select" id="c-shelf">
-              ${shelves.map((s) => `<option value="${esc(s.id)}" ${s.id === book.shelfId ? 'selected' : ''}>${esc(s.name)} — ${esc(s.location)}</option>`).join('')}
+            <label for="cls-category">Category</label>
+            <select class="select" id="cls-category" ${editable ? '' : 'disabled'}>
+              ${categories.map((category) => `<option value="${esc(category)}" ${book.category === category ? 'selected' : ''}>${esc(category)}</option>`).join('')}
             </select>
           </div>
-          <div class="field span-2">
-            <label for="c-reason">Reason for the change *</label>
-            <textarea class="textarea" id="c-reason" rows="2" placeholder="e.g. Added to the SHS 2 literature reading list."></textarea>
-            ${!isAdministrator(user) ? '<span class="hint">This will be submitted to an administrator for approval.</span>' : ''}
+          <div class="field">
+            <label for="cls-subject">Subject</label>
+            <input class="input" id="cls-subject" maxlength="80" value="${esc(book.subject || '')}" ${editable ? '' : 'disabled'}>
+          </div>
+          <div class="field">
+            <label for="cls-level">Academic level</label>
+            <select class="select" id="cls-level" ${editable ? '' : 'disabled'}>
+              <option value="">Not set</option>
+              ${ACADEMIC_LEVELS.map((level) => `<option value="${esc(level)}" ${book.academicLevel === level ? 'selected' : ''}>${esc(level)}</option>`).join('')}
+            </select>
+          </div>
+          <div class="field">
+            <label for="cls-purpose">Reading purpose</label>
+            <select class="select" id="cls-purpose" ${editable ? '' : 'disabled'}>
+              <option value="">Not set</option>
+              ${READING_PURPOSES.map((purpose) => `<option value="${esc(purpose)}" ${book.readingPurpose === purpose ? 'selected' : ''}>${esc(purpose)}</option>`).join('')}
+            </select>
           </div>
         </div>
-      `,
-      footer: '<button type="button" class="btn btn-secondary" data-close>Cancel</button><button type="button" class="btn btn-primary" id="save-classification">Save classification</button>'
-    });
-    modal.root.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', modal.close));
-    modal.root.querySelector('#save-classification').addEventListener('click', async (e) => {
-      const patch = {
-        subject: modal.root.querySelector('#c-subject').value.trim(),
-        category: modal.root.querySelector('#c-category').value,
-        academicLevel: modal.root.querySelector('#c-level').value,
-        readingPurpose: modal.root.querySelector('#c-purpose').value,
-        shelfId: modal.root.querySelector('#c-shelf').value
-      };
-      const reason = modal.root.querySelector('#c-reason').value.trim();
-      const button = e.currentTarget;
-      button.disabled = true;
-      try {
-        const outcome = await submitChange({
-          type: 'book.classify',
-          targetId: book.id,
-          targetLabel: book.title,
-          before: {
-            subject: book.subject, category: book.category,
-            academicLevel: book.academicLevel, readingPurpose: book.readingPurpose, shelfId: book.shelfId
-          },
-          proposed: { patch },
-          reason,
-          actor: user
+        <dl class="detail-list compact mt-2">
+          <dt>Shelf</dt><dd>${esc(shelf ? `${shelf.name} (${shelf.code})` : 'Unassigned')}</dd>
+          <dt>Exact location</dt><dd>${esc(book.shelfLocation || shelf?.location || 'Not recorded')}</dd>
+        </dl>`,
+      footer: editable
+        ? `<button type="button" class="btn btn-secondary" data-cancel>Cancel</button>
+           <button type="button" class="btn btn-primary" data-save>${icon('save')} Save classification</button>`
+        : '<button type="button" class="btn btn-primary" data-cancel>Close</button>',
+      onMount: ({ root, close }) => {
+        root.querySelector('[data-cancel]').addEventListener('click', close);
+        root.querySelector('[data-save]')?.addEventListener('click', async (e) => {
+          const btn = e.currentTarget;
+          setButtonLoading(btn, true, 'Saving…');
+          try {
+            await updateBook(book.id, {
+              category: root.querySelector('#cls-category').value,
+              subject: root.querySelector('#cls-subject').value.trim(),
+              academicLevel: root.querySelector('#cls-level').value,
+              readingPurpose: root.querySelector('#cls-purpose').value
+            }, user);
+            toast('Classification saved.', 'success');
+            close();
+            ctx.refresh();
+          } catch (err) {
+            toast(err.message, 'error');
+            setButtonLoading(btn, false);
+          }
         });
-        modal.close();
-        if (outcome.applied) {
-          toast('Classification updated.', 'success');
-        } else {
-          toast('Submitted for administrator approval. You will be notified of the decision.', 'info');
-        }
-        ctx.refresh();
-      } catch (err) {
-        toast(err.message, 'error');
-        button.disabled = false;
       }
     });
   }
-
-  container.querySelector('#bulk-classify')?.addEventListener('click', () => {
-    const missing = active.filter((b) => !b.academicLevel || !b.readingPurpose);
-    if (!missing.length) {
-      toast('Every title already has a level and reading purpose.', 'info');
-      return;
-    }
-    openBulk(missing);
-  });
-
-  function openBulk(missing) {
-    const modal = openModal({
-      title: 'Classify titles missing a preference',
-      subtitle: `${missing.length} title${missing.length === 1 ? '' : 's'} need an academic level or reading purpose.`,
-      size: 'lg',
-      body: `
-        <div class="alert alert-info">${icon('info')}<div>Pick a level and purpose below, then choose the titles to apply them to. Each title is submitted as its own change request.</div></div>
-        <div class="form-grid">
-          <div class="field">
-            <label for="b-level">Academic level</label>
-            <select class="select" id="b-level">${ACADEMIC_LEVELS.map((l) => `<option>${esc(l)}</option>`).join('')}</select>
-          </div>
-          <div class="field">
-            <label for="b-purpose">Reading purpose</label>
-            <select class="select" id="b-purpose">${READING_PURPOSES.map((p) => `<option>${esc(p)}</option>`).join('')}</select>
-          </div>
-          <div class="field span-2">
-            <label for="b-reason">Reason *</label>
-            <textarea class="textarea" id="b-reason" rows="2" placeholder="e.g. Start-of-term classification sweep with the subject heads."></textarea>
-          </div>
-        </div>
-        <div class="table-wrap" style="max-height:280px;overflow:auto">
-          <table class="table table-compact">
-            <tbody>${missing.map((book) => `<tr>
-              <td style="width:34px"><input type="checkbox" class="b-check" value="${esc(book.id)}" checked aria-label="Select ${esc(book.title)}"></td>
-              <td class="small">${esc(truncate(book.title, 46))}</td>
-              <td class="small muted">${esc(book.subject || '')}</td>
-            </tr>`).join('')}</tbody>
-          </table>
-        </div>
-      `,
-      footer: '<button type="button" class="btn btn-secondary" data-close>Cancel</button><button type="button" class="btn btn-primary" id="bulk-save">Submit classification</button>'
-    });
-    modal.root.querySelectorAll('[data-close]').forEach((b) => b.addEventListener('click', modal.close));
-    modal.root.querySelector('#bulk-save').addEventListener('click', async (e) => {
-      const level = modal.root.querySelector('#b-level').value;
-      const purpose = modal.root.querySelector('#b-purpose').value;
-      const reason = modal.root.querySelector('#b-reason').value.trim();
-      const ids = Array.from(modal.root.querySelectorAll('.b-check:checked')).map((c) => c.value);
-      if (!ids.length) { toast('Select at least one title.', 'warn'); return; }
-      if (reason.length < 8) { toast('Give a reason for the classification.', 'warn'); return; }
-      const button = e.currentTarget;
-      button.disabled = true;
-      let applied = 0;
-      let requested = 0;
-      for (const id of ids) {
-        const book = active.find((b) => b.id === id);
-        try {
-          const outcome = await submitChange({
-            type: 'book.classify',
-            targetId: id,
-            targetLabel: book.title,
-            before: { academicLevel: book.academicLevel, readingPurpose: book.readingPurpose },
-            proposed: { patch: { academicLevel: level, readingPurpose: purpose } },
-            reason,
-            actor: user
-          });
-          if (outcome.applied) applied += 1; else requested += 1;
-        } catch (err) {
-          toast(`${book.title}: ${err.message}`, 'error');
-        }
-      }
-      modal.close();
-      if (requested) toast(`${requested} classification ${requested === 1 ? 'request' : 'requests'} submitted${applied ? `, ${applied} applied immediately` : ''}.`, 'success');
-      else toast(`${applied} classification${applied === 1 ? '' : 's'} applied.`, 'success');
-      ctx.refresh();
-    });
-  }
-
-  container.querySelectorAll('.pref-card').forEach((card) => card.addEventListener('click', () => {
-    state.group = state.group === card.dataset.group ? '' : card.dataset.group;
-    state.page = 1;
-    container.querySelectorAll('.pref-card').forEach((other) => {
-      const activeNow = other.dataset.group === state.group;
-      other.classList.toggle('is-active', activeNow);
-      other.setAttribute('aria-pressed', String(activeNow));
-    });
-    renderResults();
-  }));
 
   container.querySelector('#class-search').addEventListener('input', debounce((e) => {
-    state.q = e.target.value; state.page = 1; renderTable();
-  }, 200));
-  for (const [id, key] of [['f-subject', 'subject'], ['f-category', 'category'], ['f-level', 'level'], ['f-purpose', 'purpose']]) {
-    container.querySelector(`#${id}`).addEventListener('change', (e) => {
-      state[key] = e.target.value;
-      state.page = 1;
-      renderTable();
-    });
-  }
+    state.q = e.target.value;
+    state.page = 1;
+    renderTable();
+  }, 220));
+  container.querySelector('#class-category').addEventListener('change', (e) => {
+    state.category = e.target.value;
+    state.page = 1;
+    renderTable();
+  });
+  container.querySelector('#class-shelf').addEventListener('change', (e) => {
+    state.shelfId = e.target.value;
+    state.page = 1;
+    renderTable();
+  });
+  container.querySelector('#clear-class').addEventListener('click', clearFilters);
+  container.querySelectorAll('[data-group]').forEach((card) => card.addEventListener('click', () => {
+    state.group = state.group === card.dataset.group ? '' : card.dataset.group;
+    state.page = 1;
+    refreshCards();
+    renderTable();
+  }));
 
   renderTable();
-  void num;
-  void badge;
-  void requestMeta;
 }

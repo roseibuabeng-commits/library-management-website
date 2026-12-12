@@ -5,11 +5,11 @@
  * with its own barcode, shelf and status.
  */
 import { repo } from '../core/db.js';
-import { countersFromCopies } from '../domain/circulation.js';
+import { can } from '../core/permissions.js';
 import { now, num, sortBy, uid, unique } from '../core/util.js';
 import { logActivity } from './activity.js';
 
-export const COPY_STATUSES = ['available', 'borrowed', 'reserved', 'lost', 'damaged', 'repair', 'withdrawn'];
+export const COPY_STATUSES = ['available', 'lost', 'damaged', 'repair', 'withdrawn'];
 export const COPY_CONDITIONS = ['new', 'good', 'fair', 'poor'];
 
 /**
@@ -17,10 +17,13 @@ export const COPY_CONDITIONS = ['new', 'good', 'fair', 'poor'];
  * the reference, fiction and periodical shelves.
  */
 export const DEFAULT_CATEGORIES = [
-  'Mathematics', 'Physics', 'Chemistry', 'Biology', 'English Language',
-  'Literature in English', 'Geography', 'History', 'Economics', 'Government',
-  'ICT', 'Dictionaries', 'Reference Materials', 'Atlas', 'Fiction',
-  'General Reading', 'Newspapers', 'Other'
+  'Mathematics',
+  'Science',
+  'English & Literature',
+  'Dictionaries & Reference',
+  'Atlas & Geography',
+  'Newspapers & General Knowledge',
+  'Other'
 ];
 
 /** Academic level a title is intended for. */
@@ -147,7 +150,33 @@ export function bookSubjectOptions(books) {
   return unique([...DEFAULT_SUBJECTS, ...books.map((b) => b.subject)]).sort((a, b) => a.localeCompare(b));
 }
 
+/** Cached counters derived from the physical copy records. */
+function countersFromCopies(copies = []) {
+  const count = (status) => copies.filter((copy) => copy.status === status).length;
+  const available = count('available');
+  const borrowed = count('borrowed');
+  const reserved = count('reserved');
+  const lost = count('lost');
+  const damaged = count('damaged');
+  return {
+    totalCopies: copies.length,
+    availableCopies: available,
+    borrowedCopies: borrowed,
+    reservedCopies: reserved,
+    lostCopies: lost,
+    damagedCopies: damaged,
+    onShelfCopies: available + reserved,
+    unavailableCopies: copies.length - available
+  };
+}
+
 /* --------------------------------------------------------------- writes */
+function assertCan(actor, permissions, what) {
+  if (!actor || !permissions.some((permission) => can(actor, permission))) {
+    throw new Error(`Your account cannot ${what}.`);
+  }
+}
+
 function normalizeBookInput(input, shelf) {
   const title = String(input.title || '').trim();
   const author = String(input.author || '').trim();
@@ -157,7 +186,7 @@ function normalizeBookInput(input, shelf) {
     isbn: String(input.isbn || '').trim(),
     bookCode: String(input.bookCode || '').trim().toUpperCase(),
     subject: String(input.subject || '').trim() || 'General Knowledge',
-    category: String(input.category || '').trim() || 'General',
+    category: String(input.category || '').trim() || 'Other',
     description: String(input.description || '').trim(),
     publisher: String(input.publisher || '').trim(),
     publicationYear: input.publicationYear ? num(input.publicationYear) : null,
@@ -165,8 +194,6 @@ function normalizeBookInput(input, shelf) {
     shelfLocation: String(input.shelfLocation || '').trim() || (shelf ? shelf.location : ''),
     academicLevel: ACADEMIC_LEVELS.includes(input.academicLevel) ? input.academicLevel : 'All levels',
     readingPurpose: READING_PURPOSES.includes(input.readingPurpose) ? input.readingPurpose : 'Supplementary reading',
-    coverUrl: input.coverUrl || '',
-    coverPath: input.coverPath || '',
     status: input.status === 'archived' ? 'archived' : 'active',
     featured: Boolean(input.featured),
     tags: unique([input.category, input.subject, ...(Array.isArray(input.tags) ? input.tags : [])].filter(Boolean))
@@ -180,6 +207,7 @@ function normalizeBookInput(input, shelf) {
  * @param {{copies?: number, condition?: string}} [options]
  */
 export async function createBook(input, actor, options = {}) {
+  assertCan(actor, ['books.manage'], 'add books');
   const shelf = input.shelfId ? await repo.get('shelves', input.shelfId) : null;
   const books = await listBooks();
   const copiesInLibrary = await listAllCopies();
@@ -248,14 +276,19 @@ export async function createBook(input, actor, options = {}) {
 }
 
 export async function updateBook(bookId, patch, actor) {
+  assertCan(actor, ['books.edit', 'books.manage', 'classification.manage'], 'edit books');
   const existing = await repo.get('books', bookId);
   if (!existing) throw new Error('Book not found.');
   const allowed = ['title', 'author', 'isbn', 'bookCode', 'subject', 'category', 'description', 'publisher',
     'publicationYear', 'shelfId', 'shelfLocation', 'academicLevel', 'readingPurpose',
-    'coverUrl', 'coverPath', 'status', 'featured', 'tags'];
+    'status', 'featured', 'tags'];
   const clean = {};
   for (const key of allowed) {
     if (patch[key] !== undefined) clean[key] = patch[key];
+  }
+  if (clean.status !== undefined && clean.status !== existing.status) {
+    const archiveChange = clean.status === 'archived' || existing.status === 'archived';
+    if (archiveChange) assertCan(actor, ['books.archive', 'books.manage'], 'archive or restore books');
   }
   if (clean.title !== undefined) clean.title = String(clean.title).trim();
   if (clean.title === '') throw new Error('A book title is required.');
@@ -288,11 +321,8 @@ export async function updateBook(bookId, patch, actor) {
 }
 
 export async function archiveBook(bookId, actor) {
+  assertCan(actor, ['books.archive', 'books.manage'], 'archive books');
   const copies = await listCopies(bookId);
-  const onLoan = copies.filter((c) => c.status === 'borrowed');
-  if (onLoan.length) {
-    throw new Error(`${onLoan.length} ${onLoan.length === 1 ? 'copy is' : 'copies are'} still on loan. Process the returns before archiving this title.`);
-  }
   const book = await repo.get('books', bookId);
   await repo.update('books', bookId, { status: 'archived', archivedAt: now(), archivedBy: actor?.uid || null, updatedAt: now() });
   await logActivity({
@@ -303,11 +333,7 @@ export async function archiveBook(bookId, actor) {
 
 /**
  * Permanently delete a title and its copy records (administrator only).
- *
- * The loan history keeps its own copy of the title/borrower text, so deleting a
- * catalogue record never erases circulation history. The deletion is refused
- * while copies are on loan or a reservation is waiting, because those records
- * would point at a title that no longer exists.
+ * The records are removed from this computer's local database.
  */
 export async function deleteBookRecord(bookId, actor) {
   if (!actor || actor.role !== 'super_admin') {
@@ -316,17 +342,6 @@ export async function deleteBookRecord(bookId, actor) {
   const book = await repo.get('books', bookId);
   if (!book) throw new Error('Book not found.');
   const copies = await listCopies(bookId);
-  const onLoan = copies.filter((copy) => copy.status === 'borrowed');
-  if (onLoan.length) {
-    throw new Error(`${onLoan.length} ${onLoan.length === 1 ? 'copy is' : 'copies are'} still on loan. Process the returns before deleting this title.`);
-  }
-  const reservations = await repo.list('reservations', {
-    where: [['bookId', '==', bookId], ['status', 'in', ['pending', 'ready']]]
-  });
-  if (reservations.length) {
-    throw new Error(`${reservations.length} reservation${reservations.length === 1 ? ' is' : 's are'} still open. Resolve them before deleting this title.`);
-  }
-
   for (const copy of copies) await repo.remove('bookCopies', copy.id);
   await repo.remove('books', bookId);
   await logActivity({
@@ -337,6 +352,7 @@ export async function deleteBookRecord(bookId, actor) {
 }
 
 export async function restoreBook(bookId, actor) {
+  assertCan(actor, ['books.archive', 'books.manage'], 'restore books');
   const book = await repo.get('books', bookId);
   await repo.update('books', bookId, { status: 'active', archivedAt: null, updatedAt: now() });
   await logActivity({
@@ -347,6 +363,7 @@ export async function restoreBook(bookId, actor) {
 
 /** Recalculate cached counters from the copies (single source of truth). */
 export async function syncBookCounters(bookId) {
+  // Internal counter rebuild; permission is checked by the calling operation.
   const copies = await listCopies(bookId);
   const counters = countersFromCopies(copies);
   const book = await repo.get('books', bookId);
@@ -359,6 +376,7 @@ export async function syncBookCounters(bookId) {
 
 /** Add more physical copies to an existing title. */
 export async function addCopies(bookId, count, actor, { condition = 'good', shelfId = null } = {}) {
+  assertCan(actor, ['copies.manage', 'books.manage'], 'add copies');
   const book = await repo.get('books', bookId);
   if (!book) throw new Error('Book not found.');
   const copies = await listAllCopies();
@@ -394,11 +412,9 @@ export async function addCopies(bookId, count, actor, { condition = 'good', shel
   return created;
 }
 
-/**
- * Update a copy's shelf, condition or status. Status changes that affect loans
- * are routed through the circulation service by the UI (lost/damaged).
- */
+/** Update a copy's shelf, condition, inventory status or note. */
 export async function updateCopy(copyId, patch, actor) {
+  assertCan(actor, ['copies.manage', 'books.manage'], 'manage copies');
   const copy = await repo.get('bookCopies', copyId);
   if (!copy) throw new Error('Copy not found.');
   const allowed = ['shelfId', 'condition', 'notes', 'status'];
@@ -406,9 +422,7 @@ export async function updateCopy(copyId, patch, actor) {
   for (const key of allowed) {
     if (patch[key] !== undefined) clean[key] = patch[key];
   }
-  if (clean.status === 'borrowed' || clean.status === 'reserved') {
-    throw new Error('That status is controlled by the circulation and reservation workflows.');
-  }
+  if (clean.status && !COPY_STATUSES.includes(clean.status)) throw new Error('Choose a valid inventory status.');
   clean.updatedAt = now();
   await repo.update('bookCopies', copyId, clean);
   if (clean.status) await syncBookCounters(copy.bookId);

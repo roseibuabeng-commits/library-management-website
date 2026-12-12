@@ -46,7 +46,7 @@ export async function render(container, ctx) {
           <div class="card-header"><h2>Your request</h2>${pending ? badge('Pending approval', 'amber') : ''}</div>
           <div class="card-body">
             ${pending ? `
-              <p class="small">Your request is waiting for an administrator to review it. You will receive a notification with the decision.</p>
+              <p class="small">Your request is waiting for an administrator to review it. The decision appears on this page.</p>
               <dl class="detail-list compact">
                 <dt>Submitted</dt><dd>${esc(formatDateTime(pending.createdAt))}</dd>
                 <dt>Reason</dt><dd>${esc(pending.reason)}</dd>
@@ -84,7 +84,7 @@ export async function render(container, ctx) {
               <li>Your request is stored as <strong>pending</strong>; your role does not change.</li>
               <li>An existing administrator reviews the request in the Administrator Portal.</li>
               <li>A different administrator must approve it — nobody can approve their own request.</li>
-              <li>If approved, you receive administrator rights and a notification. Every decision is recorded in the activity log.</li>
+              <li>If approved, your account receives administrator rights. Every decision is recorded in the activity log.</li>
             </ol>
             <div class="alert alert-info mt-2" style="margin-bottom:0">${icon('info')}<div>Registration never grants administrator rights. Only this approval process can.</div></div>
           </div>

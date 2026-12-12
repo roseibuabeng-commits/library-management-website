@@ -1,38 +1,35 @@
 /**
- * Administrator sign-in screen.
- *
- * Uses the same Firebase Authentication as the staff console, then verifies the
- * resolved profile is an active administrator before opening `/admin/`. A
- * librarian or desk account that signs in here is sent back to the staff
- * portal instead of being left on a blank page.
+ * Administrator sign-in. The same local accounts are used, but only an
+ * administrator may enter the administrator portal.
  */
 import { auth } from '../core/auth.js';
-import { initDb, isDemoMode } from '../core/db.js';
-import { openModal, toast } from '../core/ui.js';
+import { initDb } from '../core/db.js';
+import { openModal } from '../core/ui.js';
 import { icon } from '../core/icons.js';
 import { isAdministrator } from '../core/permissions.js';
-import { demoCredentialsHtml, safeNextPath, setFormBusy, showFormError, wirePasswordToggles, wireDemoFill, wireRememberMe } from './auth-ui.js';
+import { administratorSetupStatus } from '../services/setup.js';
+import { safeNextPath, setFormBusy, showFormError, wirePasswordToggles, wireRememberMe } from './auth-ui.js';
 
 const params = new URLSearchParams(window.location.search);
 const next = safeNextPath(params.get('next'), '/admin/dashboard.html');
 
 async function boot() {
   await initDb();
+  const status = await administratorSetupStatus().catch(() => ({ needsSetup: false }));
+  if (status.needsSetup) {
+    window.location.replace('/admin/setup.html');
+    return;
+  }
+
   const existing = await auth.init();
   if (existing && isAdministrator(existing)) {
     window.location.replace(next);
     return;
   }
-  if (isDemoMode) {
-    const note = document.getElementById('demo-note');
-    if (note) note.innerHTML = demoCredentialsHtml('admin');
-    document.getElementById('mode-pill')?.classList.remove('hidden');
-  }
 
   const form = document.getElementById('login-form');
   wirePasswordToggles(form);
   wireRememberMe(form, 'admin');
-  wireDemoFill(document, 'admin');
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -48,7 +45,7 @@ async function boot() {
       const user = await auth.signInStaff(email, password);
       if (!isAdministrator(user)) {
         await auth.signOut();
-        showFormError(form, 'That account is not an administrator. Use the staff console at /staff/login.html.');
+        showFormError(form, 'That account is library staff, not an administrator. Use the staff sign-in page.');
         setFormBusy(form, false);
         return;
       }
@@ -62,30 +59,10 @@ async function boot() {
   document.getElementById('forgot-link')?.addEventListener('click', (e) => {
     e.preventDefault();
     openModal({
-      title: 'Reset your password',
-      body: isDemoMode
-        ? `<div class="alert alert-info">${icon('info')}<div>Password reset emails are sent by Firebase Authentication. In demo mode, sign in with the demo administrator account shown on this page.</div></div>`
-        : `<p class="small" style="margin-top:0">Enter the email address issued by the school. A reset link will be emailed to you.</p>
-           <div class="field"><label for="reset-email">Administrator email</label><input class="input" id="reset-email" type="email" placeholder="name@tss.edu.gh"></div>`,
-      footer: isDemoMode
-        ? '<button type="button" class="btn btn-primary" data-close>Got it</button>'
-        : '<button type="button" class="btn btn-secondary" data-close>Cancel</button><button type="button" class="btn btn-primary" id="send-reset">Send reset link</button>',
-      onMount: ({ root, close }) => {
-        root.querySelectorAll('[data-close]').forEach((btn) => btn.addEventListener('click', close));
-        const send = root.querySelector('#send-reset');
-        if (send) send.addEventListener('click', async () => {
-          const email = root.querySelector('#reset-email').value.trim();
-          send.disabled = true;
-          try {
-            await auth.sendPasswordReset(email);
-            close();
-            toast('If that address belongs to an administrator, a reset link has been sent.', 'success');
-          } catch (err) {
-            toast(err.message, 'error');
-            send.disabled = false;
-          }
-        });
-      }
+      title: 'Forgotten password',
+      body: `<div class="alert alert-info">${icon('info')}<div>This offline system cannot email reset links. Ask another administrator to reset your password from <strong>Staff Management</strong>. If no other administrator exists, restore a backup that contains an administrator account.</div></div>`,
+      footer: '<button type="button" class="btn btn-primary" data-close>Got it</button>',
+      onMount: ({ root, close }) => root.querySelectorAll('[data-close]').forEach((btn) => btn.addEventListener('click', close))
     });
   });
 }

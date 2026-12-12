@@ -154,17 +154,15 @@ export function badge(text, tone = 'default', withDot = true) {
 }
 
 const BOOK_STATUS_TONES = { active: 'green', archived: 'default' };
-const COPY_STATUS_TONES = { available: 'green', borrowed: 'amber', reserved: 'blue', lost: 'red', damaged: 'red', repair: 'amber', withdrawn: 'default' };
-const LOAN_STATUS_TONES = { active: 'blue', returned: 'green', overdue: 'red', lost: 'red', damaged: 'amber' };
-const RESERVATION_STATUS_TONES = { pending: 'amber', ready: 'teal', fulfilled: 'green', cancelled: 'default', expired: 'default' };
+const COPY_STATUS_TONES = { available: 'green', lost: 'red', damaged: 'red', repair: 'amber', withdrawn: 'default' };
 
-export function statusBadge(status, kind = 'loan') {
-  const map = kind === 'copy' ? COPY_STATUS_TONES : kind === 'book' ? BOOK_STATUS_TONES : kind === 'reservation' ? RESERVATION_STATUS_TONES : LOAN_STATUS_TONES;
+export function statusBadge(status, kind = 'copy') {
+  const map = kind === 'book' ? BOOK_STATUS_TONES : COPY_STATUS_TONES;
   return badge(status, map[status] || 'default');
 }
 
 export function roleBadge(role) {
-  const tones = { super_admin: 'navy', librarian: 'teal', library_staff: 'blue', student: 'default' };
+  const tones = { super_admin: 'navy', library_staff: 'blue' };
   return badge(ROLE_LABELS[role] || role, tones[role] || 'default');
 }
 

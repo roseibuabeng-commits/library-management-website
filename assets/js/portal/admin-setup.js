@@ -1,11 +1,11 @@
 /**
- * First administrator setup screen.
+ * First administrator setup screen for the offline system.
  *
- * The form is shown only when the server (or, in demo mode, the local dataset)
- * reports that no administrator exists. The same rule is enforced again by the
- * create call, so a stale page cannot create a second "first" administrator.
+ * The form is shown only while no administrator exists. The same rule is
+ * enforced again when the account is created, so a stale page cannot create a
+ * second "first" administrator.
  */
-import { initDb, isDemoMode } from '../core/db.js';
+import { initDb } from '../core/db.js';
 import { auth } from '../core/auth.js';
 import { showFormError, setFormBusy, wirePasswordToggles } from './auth-ui.js';
 import { administratorSetupStatus, createInitialAdministrator } from '../services/setup.js';
@@ -20,17 +20,13 @@ function setState(html, tone = '') {
 
 async function boot() {
   await initDb();
-  if (isDemoMode) {
-    const note = document.getElementById('demo-note');
-    if (note) note.innerHTML = '<div class="alert alert-info small" style="margin-top:1rem"><strong>Demo mode.</strong> The bundled sample dataset already contains a sample administrator, so this page reports setup as complete. On a real Firebase deployment with an empty database this page creates the first administrator.</div>';
-  }
   wirePasswordToggles(form);
 
   let status;
   try {
     status = await administratorSetupStatus();
   } catch (err) {
-    setState(`Setup status could not be checked. ${err.message || ''} If functions have not been deployed yet, deploy them and reload.`, 'error');
+    setState(`Setup status could not be checked. ${err.message || ''} Reload the page and try again.`, 'error');
     return;
   }
 
@@ -64,7 +60,7 @@ async function boot() {
     setFormBusy(form, true, 'Creating administrator…');
     try {
       await createInitialAdministrator({
-        fullName, email, phone: values.phone || '', password, setupCode: values.setupCode || ''
+        fullName, email, phone: values.phone || '', password
       });
       setState('Administrator account created. Signing you in…', 'success');
       await auth.signInStaff(email, password);

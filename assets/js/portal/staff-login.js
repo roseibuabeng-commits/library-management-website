@@ -1,31 +1,26 @@
-/**
- * Staff sign-in screen.
- */
+/** Library staff / administrator sign-in for the offline system. */
 import { auth } from '../core/auth.js';
-import { initDb, isDemoMode } from '../core/db.js';
-import { openModal, toast } from '../core/ui.js';
+import { initDb } from '../core/db.js';
+import { openModal } from '../core/ui.js';
 import { icon } from '../core/icons.js';
-import { demoCredentialsHtml, safeNextPath, setFormBusy, showFormError, wirePasswordToggles, wireDemoFill, wireRememberMe } from './auth-ui.js';
+import { isAdministrator } from '../core/permissions.js';
+import { safeNextPath, setFormBusy, showFormError, wirePasswordToggles, wireRememberMe } from './auth-ui.js';
 
 const params = new URLSearchParams(window.location.search);
-const next = safeNextPath(params.get('next'), '/staff/dashboard.html');
+const requestedNext = safeNextPath(params.get('next'), '');
+const next = requestedNext || '/staff/dashboard.html';
 
 async function boot() {
   await initDb();
   const user = await auth.init();
-  if (user && user.portal === 'staff') {
-    window.location.replace(next);
+  if (user) {
+    window.location.replace(isAdministrator(user) ? '/admin/dashboard.html' : next);
     return;
   }
-  if (isDemoMode) {
-    const note = document.getElementById('demo-note');
-    if (note) note.innerHTML = demoCredentialsHtml('staff');
-    document.getElementById('mode-pill')?.classList.remove('hidden');
-  }
+
   const form = document.getElementById('login-form');
   wirePasswordToggles(form);
   wireRememberMe(form, 'staff');
-  wireDemoFill(document, 'staff');
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -33,13 +28,15 @@ async function boot() {
     const email = form.elements.email.value.trim();
     const password = form.elements.password.value;
     if (!email || !password) {
-      showFormError(form, 'Enter your school email address and password.');
+      showFormError(form, 'Enter your email address and password.');
       return;
     }
     setFormBusy(form, true, 'Signing in…');
     try {
-      await auth.signInStaff(email, password);
-      window.location.replace(next);
+      const signedIn = await auth.signInStaff(email, password);
+      window.location.replace(isAdministrator(signedIn) && !requestedNext
+        ? '/admin/dashboard.html'
+        : requestedNext || '/staff/dashboard.html');
     } catch (err) {
       showFormError(form, err.message || 'Sign-in failed. Please try again.');
       setFormBusy(form, false);
@@ -49,30 +46,10 @@ async function boot() {
   document.getElementById('forgot-link')?.addEventListener('click', (e) => {
     e.preventDefault();
     openModal({
-      title: 'Reset your password',
-      body: isDemoMode
-        ? `<div class="alert alert-info">${icon('info')}<div>Password reset emails are sent by Firebase Authentication. In demo mode, sign in with the demo accounts shown on this page, or ask the Super Admin to reset your password from Staff Management.</div></div>`
-        : `<p class="small" style="margin-top:0">Enter the email address issued by the school. A reset link will be emailed to you.</p>
-           <div class="field"><label for="reset-email">School email</label><input class="input" id="reset-email" type="email" placeholder="name@tss.edu.gh"></div>`,
-      footer: isDemoMode
-        ? '<button type="button" class="btn btn-primary" data-close>Got it</button>'
-        : '<button type="button" class="btn btn-secondary" data-close>Cancel</button><button type="button" class="btn btn-primary" id="send-reset">Send reset link</button>',
-      onMount: ({ root, close }) => {
-        root.querySelectorAll('[data-close]').forEach((btn) => btn.addEventListener('click', close));
-        const send = root.querySelector('#send-reset');
-        if (send) send.addEventListener('click', async () => {
-          const email = root.querySelector('#reset-email').value.trim();
-          send.disabled = true;
-          try {
-            await auth.sendPasswordReset(email);
-            close();
-            toast('If that address belongs to a staff account, a reset link has been sent.', 'success');
-          } catch (err) {
-            toast(err.message, 'error');
-            send.disabled = false;
-          }
-        });
-      }
+      title: 'Forgotten password',
+      body: `<div class="alert alert-info">${icon('info')}<div>This is an offline system, so password reset links cannot be emailed. Ask an administrator to reset your password from <strong>Staff Management</strong> and give you the new temporary password.</div></div>`,
+      footer: '<button type="button" class="btn btn-primary" data-close>Got it</button>',
+      onMount: ({ root, close }) => root.querySelectorAll('[data-close]').forEach((btn) => btn.addEventListener('click', close))
     });
   });
 }

@@ -6,24 +6,4 @@
 .portal-staff .quick-actions { gap: .7rem; }
 .portal-staff .table tbody td { vertical-align: middle; }
 
-/* profile page -------------------------------------------------------------- */
-.profile-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; align-items: start; }
-.profile-head { display: flex; align-items: center; gap: .9rem; }
-.profile-head .avatar { width: 56px; height: 56px; font-size: 1.05rem; flex: none; }
-.profile-name { font-weight: 700; font-size: 1.05rem; color: var(--navy); line-height: 1.25; }
-.permission-list { list-style: none; margin: 0; padding: 0; display: grid; }
-.permission-list li { display: flex; gap: .55rem; padding: .6rem 1rem; border-bottom: 1px solid var(--border); font-size: .82rem; }
-.permission-list li:last-child { border-bottom: 0; }
-.permission-list li svg { width: 16px; height: 16px; flex: none; color: var(--teal-600); margin-top: .1rem; }
-.permission-list li div { display: grid; gap: .1rem; }
-.permission-list li span { color: var(--ink-500); }
-@media (max-width: 960px) { .profile-grid { grid-template-columns: 1fr; } }
 
-/* book preference groups ---------------------------------------------------- */
-.pref-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .6rem; }
-.pref-card { display: grid; gap: .1rem; text-align: left; padding: .7rem .85rem; border: 1px solid var(--border); border-radius: 12px; background: #fff; cursor: pointer; transition: border-color .15s ease, box-shadow .15s ease; }
-.pref-card:hover { border-color: var(--teal-300, #7fd4d9); box-shadow: 0 6px 16px rgba(16, 47, 70, .07); }
-.pref-card.is-active { border-color: var(--teal-600); box-shadow: inset 0 0 0 1px var(--teal-600); background: var(--teal-50, #eef9f8); }
-.pref-label { font-size: .74rem; font-weight: 600; color: var(--ink-600); line-height: 1.25; }
-.pref-value { font-size: 1.25rem; font-weight: 700; color: var(--navy); line-height: 1.2; }
-.pref-sub { font-size: .7rem; color: var(--ink-500); }

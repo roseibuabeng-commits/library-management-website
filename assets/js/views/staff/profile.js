@@ -10,6 +10,7 @@ import { avatar, toast, setButtonLoading, openModal } from '../../core/ui.js';
 import { escapeHtml as esc, formatDateTime, now } from '../../core/util.js';
 import { can, PERMISSION_KEYS, PERMISSION_CATALOG, ROLE_DESCRIPTIONS, ROLE_LABELS } from '../../core/permissions.js';
 import { pageHref } from '../../portal/links.js';
+import { logActivity } from '../../services/activity.js';
 
 export const title = 'My Profile';
 export const permission = 'profile.edit';
@@ -38,7 +39,6 @@ export async function render(container, ctx) {
       </div>
       <div class="actions">
         ${isAdmin ? `<a class="btn btn-secondary" href="${pageHref('settings')}">${icon('settings')} System settings</a>` : ''}
-        <a class="btn btn-secondary" href="${pageHref('support')}">${icon('help')} Get help</a>
       </div>
     </div>
 
@@ -60,7 +60,7 @@ export async function render(container, ctx) {
             <dt>Account created</dt><dd>${profile.createdAt ? esc(formatDateTime(profile.createdAt)) : 'Not recorded'}</dd>
             <dt>Last sign-in</dt><dd>${profile.lastLoginAt ? esc(formatDateTime(profile.lastLoginAt)) : 'This session'}</dd>
           </dl>
-          <p class="hint mt-2">Your role and permissions are managed by an administrator. If something is wrong, use Help &amp; Support rather than creating another account.</p>
+          <p class="hint mt-2">Your role and permissions are managed by an administrator. If something is wrong, speak to an administrator rather than creating another account.</p>
         </div>
       </div>
 
@@ -112,7 +112,7 @@ export async function render(container, ctx) {
             <button type="submit" class="btn btn-secondary" id="password-save">${icon('key')} Change password</button>
           </form>
           <div class="divider"></div>
-          <p class="hint" style="margin:0">This deployment uses Firebase Authentication for sign-in. Forgotten passwords can be reset from the sign-in page; ask an administrator if your account is locked.</p>
+          <p class="hint" style="margin:0">This offline system keeps your password in this computer's local database. If you forget it, ask an administrator to reset it from Staff Management. Your own password can be changed above.</p>
         </div>
       </div>
 
@@ -144,6 +144,7 @@ export async function render(container, ctx) {
     setButtonLoading(button, true, 'Saving…');
     try {
       await repo.update('staff', user.uid, { fullName, phone, updatedAt: now() });
+      await logActivity({ actor: user, action: 'staff.update', entityType: 'staff', entityId: user.uid, details: 'Updated own profile details' }).catch(() => {});
       await auth.refreshUser();
       toast('Your details were saved.', 'success');
       ctx.refresh();

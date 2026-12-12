@@ -1,189 +1,111 @@
-# Security model
+# Security, roles and audit
 
-TSS Library assumes the browser is hostile. Anything the interface hides is also
-refused by the server.
+This is a single-computer, offline system. Its security model is:
+**local accounts + hashed passwords + role checks + explicit approval for administrator rights + audit trail + physical control of the computer**.
 
----
-
-## 1. Where authority lives
-
-| Layer | Responsibility |
-| --- | --- |
-| Firebase Authentication | Credentials, email/password sign-in, account disable, password resets |
-| Firestore / Storage Security Rules | Every read and write from a browser, checked against the caller's staff/student document |
-| Cloud Functions (Admin SDK) | Account creation, role changes, password setting, student reservations, student-ID lookup |
-| Client (`core/permissions.js`) | Navigation, route guards and button visibility **only** — never the security boundary |
-
-The role that matters is the one stored in `staff/{uid}.role` or the fact that
-`students/{uid}` exists with `role: "student"`. A user cannot change either from
-the browser: the `staff` collection is read-only to clients and student updates
-are limited to their own contact fields.
+No data is sent over a network by the application. No cloud account, API key or external authentication service is used.
 
 ---
 
-## 2. Firestore rules in brief
+## 1. Accounts and passwords
 
-`firestore.rules` defines:
+* Accounts live in the browser's IndexedDB (`accounts` store) on this computer.
+* Each password is hashed with **PBKDF2-SHA-256**, a random 16-byte salt and 120,000 iterations (WebCrypto). The plain password is never stored.
+* Sign-in compares hashes; a wrong password and an unknown email produce different messages only for usability, not for security auditing.
+* The first administrator is created once at `/admin/setup.html` with a password chosen by the school.
+* Administrator-created staff accounts receive a temporary password that the staff member changes under **My Profile**.
+* An administrator can reset any staff password from **Staff Management**. A new password replaces the old hash immediately.
+* There is **no "forgot password" email** because the system is offline. The sign-in page explains that an administrator must reset the password.
 
-* `isStaff()` — signed in **and** a `staff` document exists with `active == true`.
-* `isSuperAdmin()` / `isLibrarian()` / `isManager()` — derived from that document.
-* `isStudent()` — signed in **and** an active `students` document exists.
-* `hasOverride(permission)` — the per-account `permissionOverrides` map on the
-  staff document; `isReviewer()` and `isSupportTeam()` build on it.
+### What is not protected against
 
-| Collection | Read | Write |
+A person with full access to the computer and the browser's developer tools can read IndexedDB (though not recover passwords from the hashes) and could modify local records. Offline systems cannot defend against a local administrator of the machine. Use a Windows account with a password, lock the screen, and keep backups in a controlled location.
+
+## 2. Roles
+
+| Role | Code | Rights |
 | --- | --- | --- |
-| `staff` | any active staff | nobody (Cloud Functions only) |
-| `students` | staff, or the student themself | students: `email`, `interests`, `updatedAt`, `phone`, `photoUrl`; staff: full; create only via self-registration pattern or Cloud Functions |
-| `studentIds` | staff only | create once by the registering student, matching their own Auth email |
-| `books` | signed in | Super Admin only; desk staff may only touch availability counters |
-| `bookCopies` | signed in | Super Admin create/delete; staff update (circulation) |
-| `shelves` | signed in | Super Admin only |
-| `loans` | staff, or the owning student | staff create/update; managers delete |
-| `reservations` | staff, or the owning student | staff; **students go through Cloud Functions** |
-| `notifications` | staff, or the recipient | staff; recipients may only flip `read`/`readAt`, and delete their own |
-| `digitalResources` | staff; students only when `published == true` | Super Admin; students may bump `views`/`downloads` |
-| `activityLogs` | managers | append-only, `actorUid` must be the caller |
-| `settings` | signed in | Super Admin only |
-| `changeRequests` | the requester and reviewers | **nobody** — Cloud Functions only |
-| `adminAppointments` | the requester and administrators | **nobody** — Cloud Functions only |
-| `supportTickets` | the reporter, or the support team | **nobody** — Cloud Functions only |
+| Administrator | `super_admin` | Every permission: books, copies, shelves, categories, staff, administrator requests, settings, activity log |
+| Library Staff | `library_staff` | Dashboard, catalogue, shelves, categories, own profile. Extra work permissions only if granted |
 
-There is **no** `allow read, write: if true` anywhere, and unmatched paths are
-denied by default. Because catalogue, shelf, digital and policy writes are closed
-to everyone except the Super Admin, granting a librarian `books.manage` in the UI
-cannot turn into a direct Firestore write: the change must go through
-`submitChangeRequest` and an administrator's approval.
+Library Staff defaults:
 
-### Why reservations are server-side
+* View dashboard
+* View books
+* View shelves / exact locations
+* View categories
+* Edit own profile and password
 
-Issuing a hold moves four documents at once (reservation, copy, book counters,
-student counter) and can promote the next student in the queue — writing another
-student's record. Allowing that from a student's browser would require rules
-that let one student write another's data. Instead:
+An administrator may grant individual extra permissions such as **Add books**, **Edit books**, **Manage copies**, **Manage shelves** or **Reclassify books**. Administrative permissions (`staff.manage`, `admin.appoint`, `settings.manage`) are never available to Library Staff accounts.
 
-* `createReservation` and `cancelReservation` re-check eligibility, race-safety
-  and limits with the Admin SDK and a transaction.
-* Students can read their own reservations but cannot write them.
+Permission checks happen in the UI (navigation and buttons) and again in the service layer before writes.
 
-Staff keep the client-side path because their rules already allow the full
-write set.
+## 3. Administrator rights are never self-granted
 
----
+The only path to `super_admin` is:
 
-### Why approvals are server-side in Firebase mode
+1. A staff member submits **Request Admin Access** with a reason, **or** an administrator proposes a staff member.
+2. The request is stored as `pending` in the `adminAppointments` collection.
+3. A **different** administrator approves it.
+4. Approval updates the staff record to `super_admin` and writes an audit record.
 
-The Approval Centre is a *workflow*, so its integrity cannot depend on the
-browser:
+Guards in `assets/js/services/admin.js`:
 
-* `submitChangeRequest` re-reads the caller's staff document, checks
-  `approvals.submit`, honours the administrator's per-action switches and stores
-  the request with the Admin SDK. A staff client cannot write `books` directly.
-* `reviewChangeRequest` re-checks `approvals.review`, refuses self-review,
-  applies the proposal server-side, and records the reviewer, comment and result.
-  If applying fails, the request is rejected with the failure — an approval never
-  reports success for a change that did not happen.
-* `adminAppointments` follow the same shape: a staff member requests access (or
-  an administrator nominates them), a **different** administrator approves, and
-  the role change happens in the function with an updated custom claim.
-  `requestAdministratorAccess` refuses an existing administrator, an inactive
-  account or a duplicate pending request; ordinary staff cannot approve.
-  Firestore rules let a staff member read only their own request, so a browser
-  cannot approve itself or rewrite the status.
-* `updateStaffPermissions` accepts only the 29 known permission keys and refuses
-  to edit the caller's own account or an existing administrator.
+* A pending request never changes the role.
+* The reviewer cannot be the applicant (`staffUid === actor.uid`).
+* The reviewer cannot be the person who nominated the applicant.
+* Only an account with `admin.appoint` may review.
+* Rejected requests leave the account as Library Staff.
+* The last active administrator cannot be demoted or suspended.
 
-## 3. Storage rules
+## 4. Staff-account safeguards
 
-* `digital/{resourceId}/original.pdf` — read by staff, or by a signed-in student
-  **only while** `digitalResources/{resourceId}.published == true` (checked with
-  `firestore.get` inside the Storage rule). Writes require a manager role, a PDF
-  content type and a size under 25 MB.
-* `covers/{file}` — read by signed-in users, written by managers only, images
-  under 4 MB.
-* Everything else: `allow read, write: if false`.
+* New accounts are always created as `library_staff`.
+* Email addresses must be unique across staff records and sign-in accounts.
+* Staff ID collisions are refused.
+* Suspended or deactivated accounts cannot sign in; active sessions are re-checked on page load.
+* Removing an account deletes its local sign-in record but leaves the actor's name in the activity log.
+* The last administrator cannot be removed, suspended or demoted.
 
-No public download URLs are stored. The client requests a URL per view/session
-for an authenticated user, and the object itself is not world-readable.
+## 5. Audit trail
 
-> Operational note: Firebase Storage download URLs are bearer tokens. Rotating
-> tokens (Storage → object → "Revoke tokens") invalidates any URL that leaked.
+`activityLogs` records:
 
----
+* Sign-in, sign-out
+* Book create / update / archive / restore / delete
+* Copies added and copy status changes
+* Shelf create / update / archive
+* Staff account create / update / activate / deactivate / suspend / restore / delete
+* Password resets and permission changes
+* Administrator access requests, approvals, rejections, appointments and demotions
+* Library information updates and first-administrator setup
 
-## 4. Passwords and personal data
+Each entry stores the actor UID, actor name, role, action, entity, details, result and timestamp. The activity log is visible to administrators with `logs.view`, filterable, and exportable to CSV. Logging failures never block the operation being logged.
 
-* Live accounts use **Firebase Authentication**. Passwords never reach Firestore,
-  Cloud Functions logs or the client after submission.
-* Demo mode hashes passwords with **PBKDF2-SHA-256, 120,000 iterations**, a
-  per-account random salt, stored in IndexedDB. Plain passwords are never stored.
-* Account creation and password setting run in Cloud Functions; the Admin SDK
-  creates the Auth user first and rolls it back if the Firestore write fails.
-* Student ID → email mapping is resolved by `resolveStudentLogin`, which returns
-  only the sign-in address for a well-formed ID. The registry itself is not
-  readable by clients, so one student cannot enumerate others.
-* Personal data kept is deliberately small: name, class, student ID, optional
-  email/phone, interests, borrowing records.
+## 6. Backup security
 
----
+The backup JSON contains **all library records and the sign-in account hashes**. It does not contain plain passwords, but it is still sensitive: anyone with the file can restore it into a browser and attempt to use the accounts.
 
-* `support/{ticketId}/{file}` — ticket attachments: any signed-in account may
-  upload a PDF or image under 5 MB; reads need a signed-in session, and the
-  object is only reachable through an unguessable download token.
+* Store backups on a controlled USB drive or school folder.
+* Do not email backups or put them in public cloud folders.
+* Restoring replaces the entire local database, including accounts. Sign in again afterwards.
+* Keep at least two generations of backup (for example, this week and last week).
 
-## 5. Guardrails
+## 7. Deployment hygiene
 
-* A Super Admin cannot demote, deactivate or delete **the last active Super
-  Admin**, and cannot change their own role or deactivate themselves.
-* Nobody can review their own change request or approve an administrator
-  appointment they nominated.
-* Administrators hold every permission through their role; overrides are refused
-  for them, so there is no way to partially disable an administrator silently.
-* A staff or student account that is deactivated is also disabled in Firebase
-  Authentication, and its refresh tokens are revoked.
-* Returning a book twice, issuing a copy that is not available, exceeding the
-  borrowing limit, reserving past the limit, or reserving a title you already
-  have on loan are all rejected inside transactions.
-* Activity logs are append-only; no rule permits updating or deleting history.
+* Do not add analytics, tracking scripts, CDN libraries or online fonts if the library must work without internet. The UI font is requested from Google Fonts with the system's sans-serif fallback; the app works if that request fails.
+* Do not add a service worker that caches stale account pages after a restore.
+* Keep the repository free of `.env` files, credentials and personal data.
+* Serve over HTTP(S) from a local server; do not use `file://`.
+* Restrict Windows login access to library staff; use a screen lock.
 
----
+## 8. Security checklist before going live
 
-## 6. Frontend handling
-
-* All user-supplied text is escaped before being inserted as HTML (`escapeHtml`
-  in `core/util.js`); views use it consistently.
-* No `eval`, no dynamic `innerHTML` from URLs alone, no third-party trackers.
-* Vendored libraries (`qrcode`, `jsQR`, `JsBarcode`) are MIT-licensed copies in
-  `assets/vendor/`, not CDN scripts, so a compromised CDN cannot execute code.
-* The Firebase SDK is loaded from the official gstatic CDN and only when a real
-  configuration is present.
-* Content Security: the app avoids inline event handlers; the landing page has
-  one small inline script for the footer year.
-
----
-
-## 7. Known limitations (be aware)
-
-1. **Rules are untested against the emulator** in this environment. Before going
-   live, run `firebase emulators:start --only firestore,storage` and walk the
-   checklist with each role.
-2. **Self-registration can claim an unregistered student ID.** The registry
-   prevents duplicates and ties the entry to the caller's own email, but a
-   student who knows an unused ID could register it first. Mitigation: disable
-   self-registration in Settings and let staff issue accounts, or pre-register
-   the whole school at the start of the year.
-3. **Activity log writes are client-originated.** `actorUid` must match the
-   caller, but a determined user could write a misleading `details` string about
-   their own action. Logs are an operational aid, not a legal audit trail.
-4. **Storage URL tokens** are revocable but, while valid, work for anyone holding
-   them. Do not share links to digital resources.
-5. **Demo mode is not production security** — everything lives in the browser and
-   can be edited by the person using it. In demo mode the approval gate is
-   enforced by the service layer, not by rules; Firebase mode is the security
-   boundary.
-6. **Support attachments are token-protected, not per-user authorised in
-   Storage.** Firebase download URLs carry an unguessable token; anyone given the
-   link can open the file. Do not forward ticket attachments.
-7. **Settings switches are convenience, not security.** Turning an approval rule
-   off stops the UI from submitting a request, but rules and functions still
-   require an administrator for direct writes. Administrators are trusted.
+- [ ] The first administrator was created by the school, not from sample credentials.
+- [ ] The administrator password is at least 8 characters with letters and numbers and is stored in the school safe.
+- [ ] Library staff accounts were created individually; no shared logins.
+- [ ] Administrator requests require approval by a different administrator.
+- [ ] Staff permissions were reviewed in Staff Management.
+- [ ] The first backup was exported and restored once as a test.
+- [ ] The backup location is controlled and not public.
+- [ ] Windows account and screen lock are enabled on the library computer.
