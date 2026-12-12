@@ -899,7 +899,8 @@ const BOOK_FIELDS = [
 const SHELF_FIELDS = ['name', 'code', 'location', 'description', 'capacity', 'subject', 'active'];
 
 const SETTINGS_FIELDS = [
-  'schoolName', 'libraryName', 'motto', 'address', 'phone', 'email', 'academicYear',
+  'schoolName', 'libraryName', 'librarianName', 'shelfCount', 'libraryNotes',
+  'motto', 'address', 'phone', 'email', 'academicYear',
   'maxBooksPerStudent', 'loanDurationDays', 'maxRenewals', 'renewalExtensionDays',
   'reservationLimit', 'reservationHoldDays', 'blockOverdueBorrowers',
   'allowStudentSelfRegistration', 'requireStaffApprovalForStudents', 'notifyOnReservationReady',

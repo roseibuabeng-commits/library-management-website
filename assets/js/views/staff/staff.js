@@ -169,6 +169,7 @@ export async function render(container, ctx) {
         <td>${admin.id === user.uid ? '<span class="small muted">Current session</span>' : badge(admin.active === false ? 'Suspended' : 'Active', admin.active === false ? 'default' : 'green')}</td>
         <td class="actions">${admin.id === user.uid ? '<span class="small muted">—</span>' : `
           <div class="row" style="justify-content:flex-end;gap:.3rem;flex-wrap:wrap">
+            <button type="button" class="btn btn-ghost btn-sm" data-admin-perms="${esc(admin.id)}">Permissions</button>
             ${admin.active === false
               ? `<button type="button" class="btn btn-secondary btn-sm" data-admin-restore="${esc(admin.id)}">Restore</button>`
               : `<button type="button" class="btn btn-secondary btn-sm" data-admin-suspend="${esc(admin.id)}">Suspend</button>`}
@@ -215,9 +216,32 @@ export async function render(container, ctx) {
 
     panel.querySelectorAll('[data-apt-approve]').forEach((btn) => btn.addEventListener('click', () => decideAppointment(btn.dataset.aptApprove, 'approve')));
     panel.querySelectorAll('[data-apt-reject]').forEach((btn) => btn.addEventListener('click', () => decideAppointment(btn.dataset.aptReject, 'reject')));
+    panel.querySelectorAll('[data-admin-perms]').forEach((btn) => btn.addEventListener('click', () => showAdminPermissions(admins.find((a) => a.id === btn.dataset.adminPerms))));
     panel.querySelectorAll('[data-admin-suspend]').forEach((btn) => btn.addEventListener('click', () => suspend(admins.find((a) => a.id === btn.dataset.adminSuspend))));
     panel.querySelectorAll('[data-admin-restore]').forEach((btn) => btn.addEventListener('click', () => restore(admins.find((a) => a.id === btn.dataset.adminRestore))));
     panel.querySelectorAll('[data-admin-demote]').forEach((btn) => btn.addEventListener('click', () => demote(admins.find((a) => a.id === btn.dataset.adminDemote))));
+  }
+
+
+  function showAdminPermissions(member) {
+    if (!member) return;
+    const groups = [...new Set(PERMISSION_CATALOG.map((p) => p.group))];
+    const modal = openModal({
+      title: `Administrator permissions · ${member.fullName}`,
+      subtitle: 'Administrators hold every permission for as long as they hold the role.',
+      size: 'lg',
+      body: `
+        <div class="alert alert-info">${icon('shield')}<div>An administrator has the full permission set, so there is nothing to tick or untick here. To give a member of staff selected permissions without administrator rights, use <strong>Staff accounts → Permissions</strong>. To remove administrator rights, use <strong>Revoke admin</strong>.</div></div>
+        <div class="stack">${groups.map((group) => `
+          <div>
+            <h3 class="small strong" style="margin:.75rem 0 .35rem">${esc(group)}</h3>
+            <div class="grid grid-2" style="gap:.25rem .75rem">
+              ${PERMISSION_CATALOG.filter((p) => p.group === group).map((p) => `<label class="checkbox"><input type="checkbox" checked disabled> <span>${esc(p.label)}</span></label>`).join('')}
+            </div>
+          </div>`).join('')}</div>`,
+      footer: '<button type="button" class="btn btn-secondary" data-close>Close</button>'
+    });
+    modal.root.querySelectorAll('[data-close]').forEach((btn) => btn.addEventListener('click', modal.close));
   }
 
   function decideAppointment(id, decision) {
