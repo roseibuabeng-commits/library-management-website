@@ -27,7 +27,7 @@ export const ROLE_DESCRIPTIONS = {
   student: 'Browses the catalogue, reserves books and manages personal records only.'
 };
 
-const ALL_STAFF = ['dashboard.view'];
+const ALL_STAFF = ['dashboard.view', 'profile.edit'];
 
 /**
  * Default permissions per role. Individual staff accounts can override any

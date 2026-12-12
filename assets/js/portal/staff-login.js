@@ -5,7 +5,7 @@ import { auth } from '../core/auth.js';
 import { initDb, isDemoMode } from '../core/db.js';
 import { openModal, toast } from '../core/ui.js';
 import { icon } from '../core/icons.js';
-import { demoCredentialsHtml, safeNextPath, setFormBusy, showFormError, wirePasswordToggles, wireDemoFill } from './auth-ui.js';
+import { demoCredentialsHtml, safeNextPath, setFormBusy, showFormError, wirePasswordToggles, wireDemoFill, wireRememberMe } from './auth-ui.js';
 
 const params = new URLSearchParams(window.location.search);
 const next = safeNextPath(params.get('next'), '/staff/dashboard.html');
@@ -24,6 +24,7 @@ async function boot() {
   }
   const form = document.getElementById('login-form');
   wirePasswordToggles(form);
+  wireRememberMe(form, 'staff');
   wireDemoFill(document, 'staff');
 
   form.addEventListener('submit', async (e) => {

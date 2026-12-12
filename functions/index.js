@@ -1440,3 +1440,102 @@ exports.sendContactMessage = onCall({ cors: true }, async (request) => {
 
   return { id: ref.id, status: 'new' };
 });
+
+/* ============================================================================
+ *  FIRST ADMINISTRATOR SETUP
+ * ==========================================================================*/
+
+/**
+ * The very first administrator is created by the person who installs the
+ * system, not by a seeded account. There are no administrator credentials in
+ * this repository: the owner chooses the name, email and password on
+ * /admin/setup.html.
+ *
+ * Server-side guarantees:
+ *   • works only while `system/initialSetup` does not exist and no
+ *     super_admin exists in `staff`;
+ *   • the lock document is created before the Auth account, so two people
+ *     cannot both become the first administrator;
+ *   • optionally requires ADMIN_SETUP_CODE (a Firebase secret) as a second
+ *     factor controlled by the school/installer;
+ *   • the password is sent to Firebase Authentication only — never stored in
+ *     Firestore or written to logs.
+ */
+const SETUP_LOCK = 'system/initialSetup';
+
+async function administratorSetupState() {
+  const [lock, admins] = await Promise.all([
+    db.doc(SETUP_LOCK).get(),
+    db.collection('staff').where('role', '==', 'super_admin').limit(1).get()
+  ]);
+  return {
+    needsSetup: !lock.exists && admins.empty,
+    configuredAt: lock.exists ? lock.data().configuredAt || null : null
+  };
+}
+
+/** Public, read-only: does this deployment still need its first administrator? */
+exports.administratorSetupStatus = onCall({ cors: true }, async () => administratorSetupState());
+
+exports.initialiseAdministrator = onCall({ cors: true }, async (request) => {
+  const state = await administratorSetupState();
+  if (!state.needsSetup) {
+    throw new HttpsError('failed-precondition', 'This library already has an administrator. Sign in at /admin/login.html instead.');
+  }
+
+  const data = request.data || {};
+  const fullName = String(data.fullName || '').trim();
+  const email = String(data.email || '').trim().toLowerCase();
+  const phone = String(data.phone || '').trim();
+  const password = String(data.password || '');
+  const setupCode = String(data.setupCode || '').trim();
+
+  if (fullName.length < 3 || fullName.length > 120) throw new HttpsError('invalid-argument', 'Enter the administrator’s full name.');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) throw new HttpsError('invalid-argument', 'Enter a valid email address.');
+  if (phone && !/^[+0-9 ()-]{7,20}$/.test(phone)) throw new HttpsError('invalid-argument', 'Enter a valid phone number, or leave it blank.');
+  if (password.length < 8) throw new HttpsError('invalid-argument', 'Choose a password with at least 8 characters.');
+  if (!/[A-Za-z]/.test(password) || !/[0-9]/.test(password)) throw new HttpsError('invalid-argument', 'Use at least one letter and one number in the password.');
+
+  const requiredCode = process.env.ADMIN_SETUP_CODE || '';
+  if (requiredCode && setupCode !== requiredCode) {
+    throw new HttpsError('permission-denied', 'The setup security code is not correct. Ask the school IT coordinator for the code.');
+  }
+
+  const createdAt = now();
+  const lockRef = db.doc(SETUP_LOCK);
+  try {
+    await lockRef.create({ configuredBy: email, stage: 'creating', createdAt });
+  } catch {
+    throw new HttpsError('failed-precondition', 'Setup was already started by someone else. Refresh the page.');
+  }
+
+  let authUser = null;
+  try {
+    authUser = await auth.createUser({ email, password, displayName: fullName, emailVerified: false });
+    const uid = authUser.uid;
+    const staffDoc = {
+      id: uid, uid, staffId: 'TSS-ADM-001', fullName, email, phone,
+      role: 'super_admin', active: true, permissionOverrides: {},
+      createdAt, updatedAt: createdAt, lastLoginAt: null, createdBy: null
+    };
+    await db.doc(`staff/${uid}`).set(staffDoc);
+    await lockRef.set({ configuredBy: email, uid, stage: 'complete', createdAt, completedAt: now() });
+    await writeActivity({
+      action: 'settings.setup', actorUid: uid, actorName: fullName,
+      entityType: 'staff', entityId: uid,
+      summary: 'Created the first administrator account'
+    }).catch(() => {});
+    return { uid, email };
+  } catch (err) {
+    // Roll back so the installer can try again (for example after fixing the
+    // email address or a network failure).
+    if (authUser) await auth.deleteUser(authUser.uid).catch(() => {});
+    await lockRef.delete().catch(() => {});
+    if (err instanceof HttpsError) throw err;
+    const code = err?.code || '';
+    if (code.includes('email-already-exists')) {
+      throw new HttpsError('already-exists', 'A Firebase sign-in already uses that email address. Use another address.');
+    }
+    throw new HttpsError('internal', 'The administrator account could not be created. Try again or check the Functions logs.');
+  }
+});

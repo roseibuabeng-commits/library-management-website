@@ -52,5 +52,5 @@ async function boot() {
 
 boot().catch((err) => {
   console.error('[tss] contact page failed', err);
-  show('The contact form could not start. Email library@tss.edu.gh instead.');
+  show('The contact form could not start. Email tsslibrarymanagement@gmail.com instead.');
 });

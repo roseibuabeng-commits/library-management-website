@@ -9,9 +9,9 @@ import {
 import {
   escapeHtml as esc, debounce, downloadCsv, formatDate, formatNumber, num, truncate
 } from '../../core/util.js';
-import { can } from '../../core/permissions.js';
+import { can, isAdministrator } from '../../core/permissions.js';
 import {
-  listBooks, listAllCopies, filterBooks, bookCategoryOptions, bookSubjectOptions, archiveBook, restoreBook
+  listBooks, listAllCopies, filterBooks, bookCategoryOptions, bookSubjectOptions, archiveBook, restoreBook, deleteBookRecord
 } from '../../services/books.js';
 import { listShelves } from '../../services/shelves.js';
 import { runProtectedChange } from '../../portal/approval.js';
@@ -152,6 +152,7 @@ export async function render(container, ctx) {
                       <button type="button" class="btn-icon" data-action="view" title="View details" aria-label="View ${esc(book.title)}">${icon('eye')}</button>
                       ${can(user, 'books.manage') ? `<button type="button" class="btn-icon" data-action="edit" title="Edit" aria-label="Edit ${esc(book.title)}">${icon('edit')}</button>` : ''}
                       ${can(user, 'books.manage') ? `<button type="button" class="btn-icon" data-action="${book.status === 'archived' ? 'restore' : 'archive'}" title="${book.status === 'archived' ? 'Restore' : 'Archive'}" aria-label="${book.status === 'archived' ? 'Restore' : 'Archive'} ${esc(book.title)}">${icon(book.status === 'archived' ? 'undo' : 'archive')}</button>` : ''}
+                      ${isAdministrator(user) ? `<button type="button" class="btn-icon" data-action="delete" title="Delete permanently" aria-label="Delete ${esc(book.title)} permanently" style="color:var(--red-500,#d92d20)">${icon('trash')}</button>` : ''}
                     </div>
                   </td>
                 </tr>`;
@@ -191,6 +192,19 @@ export async function render(container, ctx) {
               direct: () => archiveBook(bookId, user), successMessage: 'Title archived.'
             });
             if (run.status !== 'cancelled') ctx.refresh();
+          } catch (err) { toast(err.message, 'error'); }
+        } else if (action === 'delete') {
+          const ok = await confirmDialog({
+            title: 'Delete this book permanently?',
+            message: `The title “${book.title}” and its ${num(book.totalCopies)} copy record(s) will be deleted. Circulation history keeps the title text, but the copies and their barcodes cannot be recovered. Archive instead if you only want to take it off the shelves.`,
+            confirmLabel: 'Delete permanently',
+            danger: true
+          });
+          if (!ok) return;
+          try {
+            await deleteBookRecord(bookId, user);
+            toast(`“${book.title}” was deleted.`, 'success');
+            ctx.refresh();
           } catch (err) { toast(err.message, 'error'); }
         } else if (action === 'restore') {
           try {

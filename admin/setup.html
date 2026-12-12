@@ -1,0 +1,111 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>First Administrator Setup · TSS Library</title>
+  <meta name="description" content="Create the first administrator account for the Tema Secondary School Library Management System. This page closes permanently once an administrator exists.">
+  <meta name="theme-color" content="#102f46">
+  <meta name="robots" content="noindex">
+  <link rel="icon" href="/assets/img/logo.svg" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap">
+  <link rel="stylesheet" href="/assets/css/main.css">
+  <link rel="stylesheet" href="/assets/css/auth.css">
+  <link rel="stylesheet" href="/assets/css/admin.css">
+</head>
+<body>
+  <div class="auth-shell">
+    <aside class="auth-aside">
+      <a class="aside-brand" href="/" style="color:inherit;text-decoration:none">
+        <img class="logo-mark" src="/assets/img/logo.svg" alt="" width="46" height="46">
+        <div>
+          <div class="name">TSS Library</div>
+          <div class="sub">Tema Secondary School</div>
+        </div>
+      </a>
+      <div class="aside-content">
+        <h1>Set up the library system.</h1>
+        <p>This page runs once. The first administrator creates their own account here — the school chooses the name, email address and password. No credentials are built into the system.</p>
+        <ul class="feature-list">
+          <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Only allowed while no administrator exists</span></li>
+          <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Checked again on the server, not just in the browser</span></li>
+          <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Password is stored by Firebase Authentication only</span></li>
+          <li><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg><span>Later administrators are appointed by two serving administrators</span></li>
+        </ul>
+      </div>
+      <div class="aside-foot">Community 11, Tema · Greater Accra Region, Ghana</div>
+    </aside>
+
+    <main class="auth-main">
+      <div class="auth-panel" style="max-width:520px">
+        <a href="/admin/login.html" style="font-size:.8rem;display:inline-flex;align-items:center;gap:.35rem;margin-bottom:1.25rem;color:var(--ink-500)">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 12H5M12 19l-7-7 7-7"/></svg>
+          Administrator sign-in
+        </a>
+        <div class="auth-head">
+          <div class="eyebrow">Initial setup · Tema Secondary School</div>
+          <h2>Create the first administrator</h2>
+          <p id="setup-intro">This page is only available before the first administrator exists. Fill in the account the school will use.</p>
+        </div>
+
+        <div id="setup-state" class="small" role="status" aria-live="polite"></div>
+
+        <form id="setup-form" novalidate hidden>
+          <div class="field">
+            <label for="fullName">Administrator’s full name *</label>
+            <input class="input" id="fullName" name="fullName" autocomplete="name" required minlength="3" maxlength="120" placeholder="e.g. Grace Mensah">
+          </div>
+          <div class="field">
+            <label for="email">Email address *</label>
+            <input class="input" id="email" name="email" type="email" autocomplete="email" required placeholder="administrator@example.com" spellcheck="false">
+            <span class="hint">This becomes the sign-in address. Use an address the school controls.</span>
+          </div>
+          <div class="field">
+            <label for="phone">Phone number (optional)</label>
+            <input class="input" id="phone" name="phone" type="tel" autocomplete="tel" placeholder="+233 …">
+          </div>
+          <div class="form-grid">
+            <div class="field">
+              <label for="password">Password *</label>
+              <div style="position:relative">
+                <input class="input" id="password" name="password" type="password" autocomplete="new-password" required minlength="8" style="padding-right:2.6rem" placeholder="At least 8 characters">
+                <button type="button" class="btn-icon" data-toggle-password="password" aria-label="Show password" style="position:absolute;right:2px;top:50%;transform:translateY(-50%)">
+                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+              </div>
+              <span class="hint">At least one letter and one number.</span>
+            </div>
+            <div class="field">
+              <label for="confirm">Confirm password *</label>
+              <input class="input" id="confirm" name="confirm" type="password" autocomplete="new-password" required placeholder="Repeat the password">
+            </div>
+          </div>
+          <div class="field">
+            <label for="setupCode">Setup security code</label>
+            <input class="input" id="setupCode" name="setupCode" autocomplete="off" placeholder="Only if the school issued one">
+            <span class="hint">Optional second factor: if the deployment has an <code>ADMIN_SETUP_CODE</code> secret, the code must match it.</span>
+          </div>
+          <label class="checkbox mb-2" style="margin-top:.35rem"><input type="checkbox" name="authorised" required> <span>I am the authorised person setting up this library system for Tema Secondary School.</span></label>
+          <div data-error-slot hidden></div>
+          <button class="btn btn-primary btn-lg btn-block" type="submit" id="setup-submit">Create administrator account</button>
+        </form>
+
+        <div id="setup-closed" hidden>
+          <div class="alert alert-success" style="margin-top:1rem">
+            <strong>Setup is complete.</strong>
+            <div>This library already has an administrator, so this page can no longer create one. Sign in with the administrator account, or ask an administrator for access.</div>
+          </div>
+          <a class="btn btn-primary btn-block mt-2" href="/admin/login.html">Go to administrator sign-in</a>
+        </div>
+
+        <div id="demo-note"></div>
+        <div class="auth-switch" style="margin-top:.75rem">Already set up? <a href="/admin/login.html">Administrator sign-in</a> · <a href="/staff/login.html">Staff sign-in</a></div>
+      </div>
+    </main>
+  </div>
+
+  <script type="module" src="/assets/js/portal/admin-setup.js"></script>
+</body>
+</html>

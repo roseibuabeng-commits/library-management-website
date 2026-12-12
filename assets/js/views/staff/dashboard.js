@@ -127,6 +127,7 @@ async function renderAdministrator(container, ctx, data) {
       ${statCard('Damaged', data.stats.damaged, { icon: 'alert', sub: 'needs repair or replacement' })}
       ${statCard('Lost', data.stats.lost, { icon: 'flag', sub: 'written off or missing' })}
       ${statCard('Shelves', data.stats.shelves, { icon: 'shelves', sub: 'school shelf list' })}
+      ${statCard('Categories', data.stats.categories, { icon: 'filter', sub: `${data.stats.subjects} subjects in use` })}
       ${statCard('Registered students', data.stats.students, { icon: 'users', sub: `${data.stats.studentsTotal} records`, tone: 'purple' })}
     </div>
 

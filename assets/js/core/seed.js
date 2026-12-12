@@ -578,7 +578,7 @@ export function buildSeedData(nowMs = Date.now()) {
     motto: 'Knowledge, Discipline, Service',
     address: 'Community 11, Tema, Greater Accra Region, Ghana',
     phone: '+233 24 555 0100',
-    email: 'library@tss.edu.gh',
+    email: 'tsslibrarymanagement@gmail.com',
     academicYear: '2025/2026',
     maxBooksPerStudent: 3,
     loanDurationDays: 14,

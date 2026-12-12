@@ -94,7 +94,13 @@ service cloud.firestore {
     // Staff records and roles are written only by Cloud Functions (Admin SDK).
     match /staff/{staffId} {
       allow read: if isStaff();
-      allow write: if false;
+      // Accounts are created, re-roled and removed by Cloud Functions only.
+      allow create, delete: if false;
+      // A member of staff may maintain their own name and phone number. Role,
+      // activation, permissions and counters stay server-controlled.
+      allow update: if isStaff()
+        && request.auth.uid == staffId
+        && onlyChanged(['fullName', 'phone', 'updatedAt']);
     }
 
     /* ----------------------------------------------------------- students */

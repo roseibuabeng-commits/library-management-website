@@ -91,7 +91,8 @@ const STAFF_VIEWS = [
   ['notifications', './views/staff/notifications.js', {}],
   ['staff', './views/staff/staff.js', {}],
   ['support', './views/staff/support.js', {}],
-  ['settings', './views/staff/settings.js', {}]
+  ['settings', './views/staff/settings.js', {}],
+  ['profile', './views/staff/profile.js', {}]
 ];
 
 for (const [name, file, extra] of STAFF_VIEWS) {

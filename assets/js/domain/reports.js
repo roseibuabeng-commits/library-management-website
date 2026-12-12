@@ -171,9 +171,14 @@ export function libraryStatistics({ books = [], copies = [], shelves = [], stude
   const activeLoans = loans.filter((loan) => computeLoanStatus(loan, atMs) !== 'returned');
   const overdue = activeLoans.filter((loan) => computeLoanStatus(loan, atMs) === 'overdue');
   const activeReservations = reservations.filter((r) => ['pending', 'ready'].includes(r.status));
+  const activeBooks = books.filter((b) => b.status !== 'archived');
+  const categories = new Set(activeBooks.map((b) => b.category).filter(Boolean));
+  const subjects = new Set(activeBooks.map((b) => b.subject).filter(Boolean));
   return {
-    titles: books.filter((b) => b.status !== 'archived').length,
+    titles: activeBooks.length,
     archivedTitles: books.filter((b) => b.status === 'archived').length,
+    categories: categories.size,
+    subjects: subjects.size,
     physicalCopies: copies.length,
     onShelf: byStatus.available + byStatus.reserved,
     available: byStatus.available,

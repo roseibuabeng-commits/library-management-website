@@ -84,6 +84,29 @@ export function wireDemoFill(root, portal) {
   });
 }
 
+/**
+ * "Remember me" keeps only the email address on this device (never the
+ * password) so the next sign-in is quicker. Clearing the box forgets it.
+ */
+export function wireRememberMe(form, scope) {
+  const key = `tss.remember.${scope}`;
+  const email = form.querySelector('input[name=email],input[name=identifier]');
+  const box = form.querySelector('input[name=remember]');
+  if (!email || !box) return;
+  let saved = '';
+  try { saved = localStorage.getItem(key) || ''; } catch { saved = ''; }
+  if (saved && !email.value) {
+    email.value = saved;
+    box.checked = true;
+  }
+  form.addEventListener('submit', () => {
+    try {
+      if (box.checked && email.value.trim()) localStorage.setItem(key, email.value.trim());
+      else localStorage.removeItem(key);
+    } catch { /* storage disabled: sign-in still works */ }
+  });
+}
+
 export function safeNextPath(next, fallback) {
   if (!next) return fallback;
   try {

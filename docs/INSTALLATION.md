@@ -40,7 +40,7 @@ server.
 ### Tests
 
 ```bash
-npm test               # 82 tests: data layer, features, governance, views, pages
+npm test               # 85 tests: data layer, features, governance, views, pages
 npm run test:views     # DOM smoke tests only
 ```
 
@@ -129,55 +129,54 @@ What each part does:
 | File | Purpose |
 | --- | --- |
 | `firestore.rules` | Role-based access for every collection (see [SECURITY.md](SECURITY.md)) |
-| `firestore.indexes.json` | Composite indexes used by notifications, activity, reservations, loans, books, digital resources, change requests, administrator appointments and support tickets |
+| `firestore.indexes.json` | Composite indexes used by notifications, activity, reservations, loans, books, digital resources, change requests, administrator appointments, support tickets and contact messages |
 | `storage.rules` | Private PDFs (published only for students) and cover images |
-| `functions/index.js` | `createStaffAccount`, `updateStaffAccount`, `deleteStaffAccount`, `createStudentAccount`, `updateStudentAccount`, `createReservation`, `cancelReservation`, `resolveStudentLogin`, `updateStaffPermissions`, `appointAdministrator`, `reviewAdministratorAppointment`, `submitChangeRequest`, `reviewChangeRequest`, `createSupportTicket`, `updateSupportTicket` |
+| `functions/index.js` | `createStaffAccount`, `updateStaffAccount`, `deleteStaffAccount`, `createStudentAccount`, `updateStudentAccount`, `createReservation`, `cancelReservation`, `resolveStudentLogin`, `updateStaffPermissions`, `appointAdministrator`, `reviewAdministratorAppointment`, `submitChangeRequest`, `reviewChangeRequest`, `createSupportTicket`, `updateSupportTicket`, `sendContactMessage`, `administratorSetupStatus`, `initialiseAdministrator` |
 
 All functions are deployed to **europe-west1**, matching `functionsRegion` in
 `assets/js/firebase-config.js`. If you change the region, change both.
 
 ---
 
-## 5. Bootstrap the first Super Admin
+## 5. Create the first administrator
 
-Cloud Functions require an existing Super Admin, so the very first one is created
-by hand in the Firebase console — once.
+There are **no built-in administrator credentials**. The first administrator is
+created once, by the school, from the website itself:
 
-1. **Authentication → Users → Add user**
-   * Email: e.g. `akosua.boateng@tss.edu.gh`
-   * Password: a strong password (12+ characters)
-   * Copy the generated **User UID**.
-2. **Firestore → Start collection `staff` → Add document**
-   * Document ID: the UID you copied
-   * Fields:
-
-   | Field | Type | Value |
-   | --- | --- | --- |
-   | `uid` | string | same UID |
-   | `id` | string | same UID |
-   | `staffId` | string | `TSS-LIB-001` |
-   | `fullName` | string | `Mrs. Akosua Boateng` |
-   | `email` | string | the same email |
-   | `phone` | string | e.g. `+233 24 000 0000` |
-   | `role` | string | `super_admin` |
-   | `active` | boolean | `true` |
-   | `createdAt` | number | `Date.now()` value, e.g. `1765000000000` |
-
-3. Sign in at `/staff/login.html`. You can now create every other account from
-   **Staff Management** and **Students** — those go through Cloud Functions, so
-   no further console work is needed.
-
-4. Create the `settings/library` document once (or just open **System Settings
-   → School information** and save it as Super Admin) to store the school
-   identity and borrowing policy with real values.
-5. Open **Settings → Approvals** to confirm which actions need approval. The
-   defaults gate every catalogue, shelf, classification, digital and settings
-   change; routine circulation is never gated.
-6. Add a second administrator from **Staff Management → Appointments** once the
+1. Deploy the functions first (`firebase deploy --only functions`).
+2. Optional second factor: set a setup code that only the installer knows.
+   ```bash
+   firebase functions:secrets:set ADMIN_SETUP_CODE
+   firebase deploy --only functions
+   ```
+   If the secret is set, `initialiseAdministrator` rejects any request that does
+   not present the same code. If it is not set, the one-time lock below is the
+   only requirement.
+3. Open `https://<your-site>/admin/setup.html`:
+   * administrator's full name;
+   * the email address the school controls (this becomes the sign-in address);
+   * phone number (optional);
+   * password (at least 8 characters, with a letter and a number) and confirmation;
+   * the setup code, if one was configured;
+   * tick the authorisation box.
+4. `initialiseAdministrator` creates the Firebase Authentication user and the
+   `staff/{uid}` document with `role: "super_admin"`. It refuses to run if any
+   administrator already exists and writes a `system/initialSetup` lock first, so
+   two installers cannot both become the first administrator. If account
+   creation fails, the lock and Auth user are rolled back.
+5. Sign in at `/admin/login.html`. Create all other staff in **Staff Management**
+   (they receive a Firebase account through `createStaffAccount`; passwords are
+   never stored in Firestore).
+6. Open **System Settings → School information** and save the school identity
+   and borrowing policy; then check **Settings → Approvals**.
+7. Add a second administrator from **Staff Management → Appointments** once the
    second person has an account. Every appointment needs a *different*
    administrator to approve it, so do not leave the school with only one.
 
----
+Passwords are handled by Firebase Authentication only. The setup page is
+`noindex`, displays nothing once setup is complete, and the server checks the
+lock again on every call — a stale browser tab cannot create a second
+administrator.
 
 ## 6. Seed real shelves
 

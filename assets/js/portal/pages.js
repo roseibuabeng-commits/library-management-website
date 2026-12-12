@@ -22,7 +22,8 @@ const staffViews = {
   notifications: () => import('../views/staff/notifications.js'),
   staff: () => import('../views/staff/staff.js'),
   support: () => import('../views/staff/support.js'),
-  settings: () => import('../views/staff/settings.js')
+  settings: () => import('../views/staff/settings.js'),
+  profile: () => import('../views/staff/profile.js')
 };
 
 const studentViews = {
@@ -55,15 +56,18 @@ export const PAGES = {
     shelves: { title: 'Library Shelves', permission: 'shelves.manage', module: staffViews.shelves },
     borrowing: { title: 'Borrowing', permission: 'circulation.issue', module: staffViews.circulation, defaults: { tab: 'issue' } },
     returns: { title: 'Returns', permission: 'circulation.return', module: staffViews.circulation, defaults: { tab: 'return' } },
+    'borrowed-books': { title: 'Borrowed Books', permission: 'circulation.issue', module: staffViews.circulation, defaults: { tab: 'active' } },
+    'returned-books': { title: 'Returned Books', permission: 'circulation.return', module: staffViews.circulation, defaults: { tab: 'history' } },
     students: { title: 'Students', permission: 'students.view', module: staffViews.students },
     reservations: { title: 'Reservations', permission: 'reservations.view', module: staffViews.reservations },
     'digital-library': { title: 'Digital Library', permission: 'digital.view', module: staffViews.digital },
-    classification: { title: 'Book Classification', permission: 'classification.view', module: staffViews.classification },
+    classification: { title: 'Book Preferences & Categories', permission: 'classification.view', module: staffViews.classification },
     'my-requests': { title: 'My Approval Requests', permission: 'approvals.submit', module: staffViews.approvals },
     reports: { title: 'Reports', permission: 'reports.view', module: staffViews.reports },
     notifications: { title: 'Notifications', permission: 'notifications.view', module: staffViews.notifications },
     support: { title: 'Help & Support', permission: 'support.create', module: staffViews.support },
-    settings: { title: 'Settings', permission: 'settings.view', module: staffViews.settings }
+    settings: { title: 'Settings', permission: 'settings.view', module: staffViews.settings },
+    profile: { title: 'My Profile', permission: 'profile.edit', module: staffViews.profile }
   },
 
   admin: {
@@ -73,11 +77,13 @@ export const PAGES = {
     'edit-book': { title: 'Edit Book', permission: 'books.manage', module: adminViews.bookForm, nav: false },
     'shelf-management': { title: 'Shelf Management', permission: 'shelves.manage', module: adminViews.shelves },
     'borrowing-management': { title: 'Borrowing Management', permission: 'circulation.issue', module: adminViews.circulation, defaults: { tab: 'issue' } },
+    'borrowed-books': { title: 'Borrowed Books', permission: 'circulation.issue', module: adminViews.circulation, defaults: { tab: 'active' } },
+    'returned-books': { title: 'Returned Books', permission: 'circulation.return', module: adminViews.circulation, defaults: { tab: 'history' } },
     returns: { title: 'Returns', permission: 'circulation.return', module: adminViews.circulation, defaults: { tab: 'return' }, nav: false },
     'student-management': { title: 'Student Management', permission: 'students.view', module: adminViews.students },
     reservations: { title: 'Reservations', permission: 'reservations.view', module: adminViews.reservations },
     'digital-library': { title: 'Digital Library', permission: 'digital.view', module: adminViews.digital },
-    classification: { title: 'Book Classification', permission: 'classification.view', module: adminViews.classification },
+    classification: { title: 'Book Preferences & Categories', permission: 'classification.view', module: adminViews.classification },
     'staff-management': { title: 'Staff Management', permission: 'staff.manage', module: adminViews.staff },
     'staff-details': { title: 'Staff Details', permission: 'staff.manage', module: adminViews.staff, defaults: { tab: 'accounts' }, nav: false },
     permissions: { title: 'Staff Permissions', permission: 'staff.manage', module: adminViews.permissions },
@@ -88,7 +94,8 @@ export const PAGES = {
     analytics: { title: 'Analytics', permission: 'reports.view', module: adminViews.analytics },
     notifications: { title: 'Notifications', permission: 'notifications.view', module: adminViews.notifications },
     'support-tickets': { title: 'Support Tickets', permission: 'support.manage', module: adminViews.support },
-    settings: { title: 'System Settings', permission: 'settings.view', module: adminViews.settings }
+    settings: { title: 'System Settings', permission: 'settings.view', module: adminViews.settings },
+    profile: { title: 'My Profile', permission: 'profile.edit', module: adminViews.profile }
   },
 
   student: {
@@ -118,12 +125,14 @@ export const NAV = {
       { id: 'books', label: 'Books Collection', icon: 'books', file: 'books.html', permission: 'books.view' },
       { id: 'add-book', label: 'Add New Book', icon: 'bookPlus', file: 'add-book.html', permission: 'books.manage' },
       { id: 'shelves', label: 'Library Shelves', icon: 'shelves', file: 'shelves.html', permission: 'shelves.manage' },
-      { id: 'classification', label: 'Book Classification', icon: 'filter', file: 'classification.html', permission: 'classification.view' },
+      { id: 'classification', label: 'Book Preferences & Categories', icon: 'filter', file: 'classification.html', permission: 'classification.view' },
       { id: 'digital-library', label: 'Digital Library', icon: 'fileText', file: 'digital-library.html', permission: 'digital.view' }
     ] },
     { label: 'Circulation', items: [
-      { id: 'borrowing', label: 'Borrowing', icon: 'swap', file: 'borrowing.html', permission: 'circulation.issue' },
-      { id: 'returns', label: 'Returns', icon: 'undo', file: 'returns.html', permission: 'circulation.return' },
+      { id: 'borrowing', label: 'Issue a Book', icon: 'swap', file: 'borrowing.html', permission: 'circulation.issue' },
+      { id: 'returns', label: 'Process Return', icon: 'undo', file: 'returns.html', permission: 'circulation.return' },
+      { id: 'borrowed-books', label: 'Borrowed Books', icon: 'clock', file: 'borrowed-books.html', permission: 'circulation.issue' },
+      { id: 'returned-books', label: 'Returned Books', icon: 'checkCircle', file: 'returned-books.html', permission: 'circulation.return' },
       { id: 'reservations', label: 'Reservations', icon: 'bookmark', file: 'reservations.html', permission: 'reservations.view' }
     ] },
     { label: 'People', items: [
@@ -138,6 +147,9 @@ export const NAV = {
     ] },
     { label: 'Support', items: [
       { id: 'support', label: 'Help & Support', icon: 'help', file: 'support.html', permission: 'support.create' }
+    ] },
+    { label: 'Account', items: [
+      { id: 'profile', label: 'My Profile', icon: 'user', file: 'profile.html', permission: 'profile.edit' }
     ] }
   ],
 
@@ -147,12 +159,14 @@ export const NAV = {
     ] },
     { label: 'Catalogue', items: [
       { id: 'book-management', label: 'Book Management', icon: 'books', file: 'book-management.html', permission: 'books.view' },
-      { id: 'classification', label: 'Book Classification', icon: 'filter', file: 'classification.html', permission: 'classification.view' },
+      { id: 'classification', label: 'Book Preferences & Categories', icon: 'filter', file: 'classification.html', permission: 'classification.view' },
       { id: 'shelf-management', label: 'Shelf Management', icon: 'shelves', file: 'shelf-management.html', permission: 'shelves.manage' },
       { id: 'digital-library', label: 'Digital Library', icon: 'fileText', file: 'digital-library.html', permission: 'digital.view' }
     ] },
     { label: 'Circulation', items: [
       { id: 'borrowing-management', label: 'Borrowing Management', icon: 'swap', file: 'borrowing-management.html', permission: 'circulation.issue' },
+      { id: 'borrowed-books', label: 'Borrowed Books', icon: 'clock', file: 'borrowed-books.html', permission: 'circulation.issue' },
+      { id: 'returned-books', label: 'Returned Books', icon: 'checkCircle', file: 'returned-books.html', permission: 'circulation.return' },
       { id: 'reservations', label: 'Reservations', icon: 'bookmark', file: 'reservations.html', permission: 'reservations.view' }
     ] },
     { label: 'People', items: [
@@ -172,7 +186,8 @@ export const NAV = {
     ] },
     { label: 'System', items: [
       { id: 'support-tickets', label: 'Support Tickets', icon: 'help', file: 'support-tickets.html', permission: 'support.manage' },
-      { id: 'settings', label: 'System Settings', icon: 'settings', file: 'settings.html', permission: 'settings.view' }
+      { id: 'settings', label: 'System Settings', icon: 'settings', file: 'settings.html', permission: 'settings.view' },
+      { id: 'profile', label: 'My Profile', icon: 'user', file: 'profile.html', permission: 'profile.edit' }
     ] }
   ],
 

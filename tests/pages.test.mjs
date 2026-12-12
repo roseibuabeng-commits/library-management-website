@@ -136,3 +136,43 @@ test('contact service validates before writing', async () => {
   assert.equal(record.topic, 'Library membership');
   assert.equal(record.status, 'new');
 });
+
+
+test('first-administrator setup is closed once an administrator exists', async () => {
+  const { initDb, repo } = await import('../assets/js/core/db.js');
+  await initDb();
+  const { administratorSetupStatus, createInitialAdministrator } = await import('../assets/js/services/setup.js');
+  const staff = await repo.list('staff', {});
+  const hasAdmin = staff.some((member) => member.role === 'super_admin');
+  const status = await administratorSetupStatus();
+  assert.equal(status.needsSetup, !hasAdmin, 'setup status follows the staff records');
+  if (hasAdmin) {
+    await assert.rejects(() => createInitialAdministrator({
+      fullName: 'Second Administrator', email: 'second.admin@example.com',
+      password: 'second2026', confirm: 'second2026'
+    }), /already has an administrator/i);
+  }
+});
+
+test('only an administrator can delete a book record, and deletion removes copies', async () => {
+  const { initDb, repo } = await import('../assets/js/core/db.js');
+  await initDb();
+  const { createBook, deleteBookRecord } = await import('../assets/js/services/books.js');
+  const shelf = (await repo.list('shelves', {}))[0];
+  const admin = { uid: 'stf_akosua', role: 'super_admin', fullName: 'Test Administrator' };
+  const librarian = { uid: 'stf_kwame', role: 'librarian', fullName: 'Test Librarian' };
+  const created = await createBook({
+    title: 'Deletion Test Title', author: 'Test Author', category: 'Other', subject: 'Testing',
+    shelfId: shelf.id, totalCopies: 1, availableCopies: 1, bookCode: 'TEST-DEL-1'
+  }, admin, { copies: 1 });
+  const book = created.book;
+
+  await assert.rejects(() => deleteBookRecord(book.id, librarian), /only an administrator/i);
+  assert.ok(await repo.get('books', book.id), 'the title still exists after the refused delete');
+
+  const result = await deleteBookRecord(book.id, admin);
+  assert.equal(result.copies, 1);
+  assert.equal(await repo.get('books', book.id), null);
+  const copies = await repo.list('bookCopies', { where: [['bookId', '==', book.id]] });
+  assert.equal(copies.length, 0, 'copy records were removed');
+});

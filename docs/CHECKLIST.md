@@ -7,7 +7,7 @@ exists and is syntax-checked but has not been executed in a Firebase project or
 emulator; "Not exercised" means it needs a real browser, camera or printer.
 
 ```bash
-npm test          # 82 tests, all passing
+npm test          # 85 tests, all passing
 npm run test:views
 ```
 
@@ -27,9 +27,9 @@ npm run test:views
 | 8 | QR / barcode generation and camera scanning | Done | Vendored qrcode, jsQR, JsBarcode; manual entry fallback |
 | 9 | Firestore rules and indexes | Written, not run | Static review only — no Firebase project, no emulator run |
 | 10 | Storage rules | Written, not run | Published-PDF gating, support attachments, cover images |
-| 11 | Cloud Functions (16 callables) | Written, not run | `node --check` passes; needs a Blaze project to deploy |
+| 11 | Cloud Functions (18 callables) | Written, not run | `node --check` passes; needs a Blaze project to deploy |
 | 12 | `firebase.json`, `.firebaserc` | Done | Hosting ignore list, security headers, emulator ports |
-| 13 | Tests (data layer, features, governance, views, interactions) | Done | 82 passing |
+| 13 | Tests (data layer, features, governance, views, interactions) | Done | 85 passing |
 | 14 | README, installation guide, security notes, this checklist | Done | Updated for approvals, appointments, permissions, tickets, classification |
 
 ---
@@ -73,7 +73,7 @@ npm run test:views
 | 11 | Database architecture for the new records | **Done** | `changeRequests`, `adminAppointments`, `supportTickets`, `settings/supportCounter`; indexes and rules written |
 | 12 | Rules updated for the new collections and tighter catalogue writes | **Written, not run** | `changeRequests`/`adminAppointments`/`supportTickets` are read-only to clients; books/shelves/digital/settings writes are Super Admin only |
 | 13 | Cloud Functions for the new operations | **Written, not run** | 7 new callables (15 total); `node --check` passes |
-| 14 | Tests for the new workflows | **Done** | 12 governance tests added; 82 total |
+| 14 | Tests for the new workflows | **Done** | 12 governance tests added; 85 total |
 | 15 | Documentation of deployment steps and limits | **Done** | README, INSTALLATION, SECURITY, this file |
 
 ---

@@ -22,6 +22,8 @@ export const PAGE_FILES = {
     books: 'books.html',
     'books.new': 'add-book.html',
     'books.edit': 'edit-book.html',
+    'borrowed-books': 'borrowed-books.html',
+    'returned-books': 'returned-books.html',
     shelves: 'shelves.html',
     circulation: 'borrowing.html',
     returns: 'returns.html',
@@ -34,7 +36,7 @@ export const PAGE_FILES = {
     notifications: 'notifications.html',
     support: 'support.html',
     settings: 'settings.html',
-    profile: 'dashboard.html'
+    profile: 'profile.html'
   },
   admin: {
     dashboard: 'dashboard.html',
@@ -46,6 +48,8 @@ export const PAGE_FILES = {
     returns: 'borrowing-management.html',
     students: 'student-management.html',
     reservations: 'reservations.html',
+    'borrowed-books': 'borrowed-books.html',
+    'returned-books': 'returned-books.html',
     digital: 'digital-library.html',
     classification: 'classification.html',
     approvals: 'approvals.html',
@@ -58,7 +62,7 @@ export const PAGE_FILES = {
     logs: 'activity-logs.html',
     support: 'support-tickets.html',
     settings: 'settings.html',
-    profile: 'dashboard.html'
+    profile: 'profile.html'
   },
   student: {
     dashboard: 'dashboard.html',

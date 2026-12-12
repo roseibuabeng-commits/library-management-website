@@ -19,7 +19,9 @@ Open <http://localhost:4173>. The first load seeds a realistic demo library (30 
 
 Because `assets/js/firebase-config.js` ships with **clearly marked placeholders**, the app starts in **demo mode**: everything works locally, and the interface labels that mode. Add a real Firebase configuration to switch to the live backend — see [docs/INSTALLATION.md](docs/INSTALLATION.md).
 
-### Demo accounts
+### Demo accounts (demo dataset only)
+
+These accounts belong to the **bundled sample dataset** in this browser. They are not created on a Firebase deployment and are not a back door: the live app starts with no accounts and the first administrator is created by the school at `/admin/setup.html`.
 
 | Role | Sign in | Password |
 | --- | --- | --- |
@@ -28,7 +30,7 @@ Because `assets/js/firebase-config.js` ships with **clearly marked placeholders*
 | Library Staff | `efua.danso@tss.edu.gh` | `staff2026` |
 | Student | `TSS2024001` | `student2026` |
 
-Staff sign in at `/staff/login.html`; students at `/student/login.html`. Students can register themselves at `/student/register.html` (when self-registration is enabled in Settings).
+Staff sign in at `/staff/login.html`, administrators at `/admin/login.html`; students at `/student/login.html`. Students can register themselves at `/student/register.html` (when self-registration is enabled in Settings).
 
 ---
 
@@ -81,6 +83,10 @@ Public pages: `/index.html` (search preview, live stock counters, featured title
 | Notifications | Inbox, announcement composer (students / staff / all / one class) |
 | Staff Management | Accounts (role, status, override count, last sign-in), 29-permission matrix per person, administrator appointments, activity and audit with CSV export |
 | System Settings | Information centre: school identity, system status and data health, library policies, accounts and security, approval switches, embedded support form and backup tools |
+
+**Administrator portal** (`/admin/`)
+
+Separate sign-in at `/admin/login.html`; 20 management pages including book management (edit and permanently delete titles), staff management, permissions, approvals, appointments, activity logs, analytics, reports, support tickets and settings. The first administrator is created once at `/admin/setup.html`; see *First administrator* below.
 
 **Student portal** (`/student/`)
 
@@ -156,13 +162,16 @@ A **book** is a title; a **copy** is the thing on the shelf. `TSS-FIC-0001-02` i
 ├── index.html                  Public landing page (search, stats, featured, notice)
 ├── about.html                  Public: mission, services, rules, opening hours
 ├── contact.html                Public: contact details and contact form
-├── staff/                      18 documents: sign-in, dashboard, catalogue, shelves,
-│                               circulation, students, reservations, requests, reports,
-│                               notifications, support, settings, book forms
-├── admin/                      23 documents: sign-in, dashboard, book/shelf/borrowing
-│                               management, staff, permissions, approvals, appointments,
-│                               students, digital library, reports, analytics, logs,
-│                               support tickets, notifications, settings
+├── staff/                      21 documents: sign-in, dashboard, catalogue, shelves,
+│                               issue/return, borrowed and returned books, students,
+│                               reservations, requests, reports, notifications, support,
+│                               settings, my profile, book forms
+├── admin/                      27 documents: first-administrator setup, sign-in,
+│                               dashboard, book/shelf/borrowing management, borrowed and
+│                               returned books, staff, permissions, approvals,
+│                               appointments, students, digital library, reports,
+│                               analytics, logs, support tickets, notifications, profile,
+│                               settings
 ├── student/                    13 documents: sign-in, register, dashboard, catalogue,
 │                               book details, borrowings, reservations, digital library,
 │                               recommendations, notifications, profile, support
@@ -187,7 +196,7 @@ A **book** is a title; a **copy** is the thing on the shelf. `TSS-FIC-0001-02` i
 │   │   ├── public/             Homepage catalogue preview and contact form
 │   │   ├── portal/             Page registry + guard + shell (page.js), links,
 │   │   │                       sign-in screens, scanner, support components
-│   │   └── views/              15 staff, 10 student and 2 admin-only views
+│   │   └── views/              16 staff (incl. profile), 10 student and 2 admin-only views
 │   │                           (shared staff views serve the admin pages too)
 │   └── vendor/                 qrcode, jsQR, JsBarcode (MIT, vendored)
 ├── functions/                  Cloud Functions (accounts, reservations,
@@ -206,7 +215,7 @@ A **book** is a title; a **copy** is the thing on the shelf. `TSS-FIC-0001-02` i
 ## Testing
 
 ```bash
-npm test                  # 82 tests: data layer, features, governance, views, pages
+npm test                  # 85 tests: data layer, features, governance, views, pages
 npm run test:views        # DOM smoke tests only (jsdom)
 ```
 
@@ -214,7 +223,7 @@ The data-layer suite exercises the real services against the real IndexedDB back
 
 The governance suite drives the real approval workflow (queue → approve → applied, reject, self-review refusal, permission overrides, two-person appointments, last-administrator protection) and the support ticket lifecycle (numbering, privacy, replies, status changes, printable receipt data).
 
-The view suite renders all 15 staff views and all 8 student views with the demo dataset inside jsdom, catching import errors, template crashes and empty output, then drives the real search, filter and tab controls. The pages suite checks the multi-page structure itself: every registered page has an HTML document, every `data-page` is in the registry, every internal link and asset resolves on disk, every navigation item points at a real file, no page still uses the retired hash router, and the contact service validates before writing.
+The view suite renders all 16 staff views, all 10 student views and both administrator-only views with the demo dataset inside jsdom, catching import errors, template crashes and empty output, then drives the real search, filter and tab controls. The pages suite checks the multi-page structure itself: every registered page has an HTML document, every `data-page` is in the registry, every internal link and asset resolves on disk, every navigation item points at a real file, no page still uses the retired hash router, and the contact service validates before writing.
 
 The 15-point manual/automated checklist and its *actual* verified status is in [docs/CHECKLIST.md](docs/CHECKLIST.md) — no feature is claimed as verified just because it exists.
 
@@ -232,6 +241,20 @@ firebase deploy --only hosting
 ```
 
 **This repository has not been deployed**: no Firebase project credentials, API key or service account were available in the build environment. The configuration file contains placeholders and the owner must paste the real web-app config before going live.
+
+## First administrator (live deployment)
+
+No administrator name, email or password is built into this project. On a new Firebase project the first administrator creates their own account:
+
+1. Deploy hosting and functions (see [docs/INSTALLATION.md](docs/INSTALLATION.md)).
+2. Optionally set a second-factor setup code: `firebase functions:secrets:set ADMIN_SETUP_CODE`. The school/installer keeps this code; it is checked on the server, never in the browser.
+3. Open `https://<your-site>/admin/setup.html`, enter the administrator's own name, email, phone (optional), password, the setup code if one was set, tick the authorisation box, and submit.
+4. The `initialiseAdministrator` Cloud Function creates the Firebase Authentication user and the `staff/{uid}` record with the administrator role. It refuses to run if an administrator already exists, and a Firestore lock (`system/initialSetup`) stops two installers racing.
+5. Sign in at `/admin/login.html`. Later administrators are appointed through the two-person appointment workflow — never self-appointed.
+
+The page closes automatically once setup is complete. Passwords are held by Firebase Authentication only and are never written to Firestore or logs. Demo mode keeps a clearly labelled sample administrator so the portal can be explored without a Firebase project; a live deployment ignores the demo dataset entirely.
+
+---
 
 ## Public pages and the contact inbox
 
@@ -256,7 +279,7 @@ The security model, what the rules enforce and the known limitations are documen
 
 ## Status
 
-Working and tested in demo mode (82 automated tests). The approval workflow, staff permissions, administrator appointments, support tickets, classification and settings information centre are implemented and exercised against the real demo services. Live Firebase deployment is pending the school's project credentials (see INSTALLATION); rules, indexes and the 16 Cloud Functions are written and syntax-checked but not yet deployed or emulator-tested.
+Working and tested in demo mode (85 automated tests). The approval workflow, staff permissions, administrator appointments, support tickets, classification and settings information centre are implemented and exercised against the real demo services. Live Firebase deployment is pending the school's project credentials (see INSTALLATION); rules, indexes and the 18 Cloud Functions are written and syntax-checked but not yet deployed or emulator-tested.
 
 "Recommended for You" is deliberately **not** presented as AI: it is a deterministic, explainable rule set (chosen interests, category popularity, the student's class and borrowing history), and every suggestion shows the reason it was picked.
 

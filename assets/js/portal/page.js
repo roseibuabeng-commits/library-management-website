@@ -93,7 +93,8 @@ function shellHtml(user, entry) {
         <a href="/docs/INSTALLATION.md" target="_blank" rel="noopener">Setup guide</a>
       </div>`
     : '';
-  const profileRoute = portal === 'student' ? 'profile' : portal === 'admin' ? 'settings' : 'settings';
+  const profileRoute = 'profile';
+  const settingsRoute = 'settings';
   const switchTarget = portal === 'student' ? '/staff/login.html' : '/student/login.html';
   const switchLabel = portal === 'student' ? 'Staff sign-in' : 'Student portal';
 
@@ -138,7 +139,8 @@ function shellHtml(user, entry) {
             </button>
             <div class="dropdown-menu" id="user-menu">
               <div class="menu-head">${esc(user.email || '')}</div>
-              <a href="${pageHref(profileRoute)}">${icon(portal === 'student' ? 'user' : 'settings')} ${portal === 'student' ? 'My profile' : 'Settings'}</a>
+              <a href="${pageHref(profileRoute)}">${icon('user')} My profile</a>
+              ${portal !== 'student' && can(user, 'settings.view') ? `<a href="${pageHref(settingsRoute)}">${icon('settings')} ${isAdministrator(user) ? 'System settings' : 'Library settings'}</a>` : ''}
               <a href="${switchTarget}">${icon('swap')} ${esc(switchLabel)}</a>
               <div class="sep"></div>
               <button type="button" id="logout-btn">${icon('logout')} Sign out</button>

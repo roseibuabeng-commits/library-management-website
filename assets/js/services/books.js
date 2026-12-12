@@ -301,6 +301,41 @@ export async function archiveBook(bookId, actor) {
   });
 }
 
+/**
+ * Permanently delete a title and its copy records (administrator only).
+ *
+ * The loan history keeps its own copy of the title/borrower text, so deleting a
+ * catalogue record never erases circulation history. The deletion is refused
+ * while copies are on loan or a reservation is waiting, because those records
+ * would point at a title that no longer exists.
+ */
+export async function deleteBookRecord(bookId, actor) {
+  if (!actor || actor.role !== 'super_admin') {
+    throw new Error('Only an administrator can delete a book record.');
+  }
+  const book = await repo.get('books', bookId);
+  if (!book) throw new Error('Book not found.');
+  const copies = await listCopies(bookId);
+  const onLoan = copies.filter((copy) => copy.status === 'borrowed');
+  if (onLoan.length) {
+    throw new Error(`${onLoan.length} ${onLoan.length === 1 ? 'copy is' : 'copies are'} still on loan. Process the returns before deleting this title.`);
+  }
+  const reservations = await repo.list('reservations', {
+    where: [['bookId', '==', bookId], ['status', 'in', ['pending', 'ready']]]
+  });
+  if (reservations.length) {
+    throw new Error(`${reservations.length} reservation${reservations.length === 1 ? ' is' : 's are'} still open. Resolve them before deleting this title.`);
+  }
+
+  for (const copy of copies) await repo.remove('bookCopies', copy.id);
+  await repo.remove('books', bookId);
+  await logActivity({
+    actor, action: 'book.delete', entityType: 'book', entityId: bookId,
+    details: `Deleted “${book.title}” and ${copies.length} copy record${copies.length === 1 ? '' : 's'}`
+  });
+  return { book, copies: copies.length };
+}
+
 export async function restoreBook(bookId, actor) {
   const book = await repo.get('books', bookId);
   await repo.update('books', bookId, { status: 'active', archivedAt: null, updatedAt: now() });
