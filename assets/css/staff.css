@@ -18,3 +18,12 @@
 .permission-list li div { display: grid; gap: .1rem; }
 .permission-list li span { color: var(--ink-500); }
 @media (max-width: 960px) { .profile-grid { grid-template-columns: 1fr; } }
+
+/* book preference groups ---------------------------------------------------- */
+.pref-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: .6rem; }
+.pref-card { display: grid; gap: .1rem; text-align: left; padding: .7rem .85rem; border: 1px solid var(--border); border-radius: 12px; background: #fff; cursor: pointer; transition: border-color .15s ease, box-shadow .15s ease; }
+.pref-card:hover { border-color: var(--teal-300, #7fd4d9); box-shadow: 0 6px 16px rgba(16, 47, 70, .07); }
+.pref-card.is-active { border-color: var(--teal-600); box-shadow: inset 0 0 0 1px var(--teal-600); background: var(--teal-50, #eef9f8); }
+.pref-label { font-size: .74rem; font-weight: 600; color: var(--ink-600); line-height: 1.25; }
+.pref-value { font-size: 1.25rem; font-weight: 700; color: var(--navy); line-height: 1.2; }
+.pref-sub { font-size: .7rem; color: var(--ink-500); }

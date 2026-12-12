@@ -118,16 +118,15 @@ async function renderAdministrator(container, ctx, data) {
     </div>
 
     <div class="stat-grid mb-3">
-      ${statCard('Book titles', data.stats.titles, { icon: 'books', sub: `${data.stats.archivedTitles} archived` })}
-      ${statCard('Physical copies', data.stats.physicalCopies, { icon: 'library', sub: 'every copy on record', tone: 'navy' })}
-      ${statCard('On the shelves', data.stats.onShelf, { icon: 'shelves', sub: `${data.stats.onHold} held for readers`, tone: 'green' })}
-      ${statCard('Borrowed', data.stats.borrowed, { icon: 'swap', sub: `${data.stats.overdue} overdue`, tone: 'amber' })}
-      ${statCard('Available now', data.stats.available, { icon: 'checkCircle', sub: 'ready to borrow', tone: 'teal' })}
-      ${statCard('Unavailable', data.stats.unavailable, { icon: 'xCircle', sub: 'borrowed, lost or damaged', tone: 'red' })}
+      ${statCard('Total book titles', data.stats.titles, { icon: 'books', sub: `${data.stats.archivedTitles} archived` })}
+      ${statCard('Total copies', data.stats.physicalCopies, { icon: 'library', sub: 'every copy on record', tone: 'navy' })}
+      ${statCard('Available copies', data.stats.available, { icon: 'checkCircle', sub: 'ready to borrow', tone: 'green' })}
+      ${statCard('Borrowed copies', data.stats.borrowed, { icon: 'swap', sub: `${data.stats.overdue} overdue`, tone: 'amber' })}
+      ${statCard('Books on shelves', data.stats.onShelf, { icon: 'shelves', sub: `${data.stats.onHold} held for readers`, tone: 'teal' })}
+      ${statCard('Shelves used', data.stats.shelves, { icon: 'shelves', sub: 'school shelf list' })}
+      ${statCard('Categories', data.stats.categories, { icon: 'filter', sub: `${data.stats.subjects} subjects in use` })}
       ${statCard('Damaged', data.stats.damaged, { icon: 'alert', sub: 'needs repair or replacement' })}
       ${statCard('Lost', data.stats.lost, { icon: 'flag', sub: 'written off or missing' })}
-      ${statCard('Shelves', data.stats.shelves, { icon: 'shelves', sub: 'school shelf list' })}
-      ${statCard('Categories', data.stats.categories, { icon: 'filter', sub: `${data.stats.subjects} subjects in use` })}
       ${statCard('Registered students', data.stats.students, { icon: 'users', sub: `${data.stats.studentsTotal} records`, tone: 'purple' })}
     </div>
 
@@ -386,7 +385,7 @@ function renderStaff(container, ctx, data) {
     openScanner({
       title: 'Scan a copy',
       onDetect: (parsed) => {
-        if (parsed && parsed.barcode) window.location.hash = `#/circulation?tab=issue&barcode=${encodeURIComponent(parsed.barcode)}`;
+        if (parsed && parsed.barcode) window.location.href = pageHref('circulation', { tab: 'issue', barcode: parsed.barcode });
       }
     });
   });

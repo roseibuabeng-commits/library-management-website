@@ -41,8 +41,8 @@ export const PAGE_FILES = {
   admin: {
     dashboard: 'dashboard.html',
     books: 'book-management.html',
-    'books.new': 'book-management.html',
-    'books.edit': 'book-management.html',
+    'books.new': 'add-book.html',
+    'books.edit': 'edit-book.html',
     shelves: 'shelf-management.html',
     circulation: 'borrowing-management.html',
     returns: 'borrowing-management.html',

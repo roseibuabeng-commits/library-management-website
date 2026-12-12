@@ -51,7 +51,7 @@ export async function render(container, ctx) {
           : 'Create the catalogue record first. Each physical copy gets its own barcode and QR label.'}</p>
       </div>
       <div class="actions">
-        <a class="btn btn-secondary" href="${isEdit ? '#/books' : '#/books'}">${icon('arrowLeft')} Back to collection</a>
+        <a class="btn btn-secondary" href="${pageHref('books')}">${icon('arrowLeft')} Back to collection</a>
         ${isEdit ? `<button type="button" class="btn btn-secondary" id="print-labels">${icon('printer')} Print labels</button>` : ''}
       </div>
     </div>
@@ -143,6 +143,11 @@ export async function render(container, ctx) {
                     <span class="hint">Barcodes are generated automatically.</span>
                   </div>
                   <div class="field">
+                    <label for="available-preview">Available copies</label>
+                    <input class="input" id="available-preview" value="1" disabled>
+                    <span class="hint">New copies are available until they are borrowed.</span>
+                  </div>
+                  <div class="field">
                     <label for="condition">Condition of new copies</label>
                     <select class="select" id="condition" name="condition">
                       <option value="new">New</option>
@@ -224,6 +229,13 @@ export async function render(container, ctx) {
     }
   }
   shelfSelect.addEventListener('change', updateShelfHint);
+  const copiesInput = form.elements.copies;
+  const availablePreview = container.querySelector('#available-preview');
+  if (copiesInput && availablePreview) {
+    const syncAvailable = () => { availablePreview.value = Math.max(0, num(copiesInput.value, 1)); };
+    copiesInput.addEventListener('input', syncAvailable);
+    syncAvailable();
+  }
   codeInput.addEventListener('input', () => { manualCode = true; });
 
   const coverInput = container.querySelector('#cover-file');
@@ -290,6 +302,7 @@ export async function render(container, ctx) {
       publicationYear: values.publicationYear ? num(values.publicationYear) : null,
       description: values.description,
       shelfId: values.shelfId,
+      shelfLocation: values.shelfLocation,
       coverUrl: coverValue.coverUrl,
       coverPath: coverValue.coverPath,
       featured: Boolean(values.featured)

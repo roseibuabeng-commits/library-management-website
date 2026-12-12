@@ -120,8 +120,10 @@ export async function render(container, ctx) {
               <th style="min-width:260px">Title</th>
               <th>Category</th>
               <th>Shelf</th>
-              <th class="num">Copies</th>
+              <th class="num">Total</th>
               <th class="num">Available</th>
+              <th class="num">Borrowed</th>
+              <th class="num">On shelf</th>
               <th>Status</th>
               <th>Added</th>
               <th class="actions">Actions</th>
@@ -142,9 +144,11 @@ export async function render(container, ctx) {
                     </div>
                   </td>
                   <td><span class="small">${esc(book.category || '—')}</span><br><span class="row-sub">${esc(book.subject || '')}</span></td>
-                  <td class="small">${shelf ? `${esc(shelf.name)}<br><span class="row-sub">${esc(shelf.location)}</span>` : '<span class="muted">Unassigned</span>'}</td>
+                  <td class="small">${shelf ? `${esc(shelf.name)}<br><span class="row-sub">${esc(book.shelfLocation || shelf.location)}</span>` : '<span class="muted">Unassigned</span>'}</td>
                   <td class="num">${formatNumber(book.totalCopies)}</td>
                   <td class="num"><strong style="color:${num(book.availableCopies) ? 'var(--green-600)' : 'var(--amber-600)'}">${formatNumber(book.availableCopies)}</strong></td>
+                  <td class="num">${formatNumber(book.borrowedCopies)}</td>
+                  <td class="num">${formatNumber(book.onShelfCopies ?? book.availableCopies)}</td>
                   <td>${statusBadge(book.status || 'active', 'book')}</td>
                   <td class="small muted">${formatDate(book.addedAt)}</td>
                   <td class="actions">

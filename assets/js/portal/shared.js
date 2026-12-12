@@ -11,10 +11,11 @@ import {
 import { barcodeSvg, qrSvg, copyPayload, startScanner, isCameraSupported } from '../core/barcode.js';
 import { labelMarkup } from '../core/barcode.js';
 import { escapeHtml as esc, formatDate, formatNumber, num, truncate } from '../core/util.js';
-import { can } from '../core/permissions.js';
+import { can, isAdministrator } from '../core/permissions.js';
 import { createReservation, checkEligibility } from '../services/reservations.js';
 import { describeCopy, updateCopy, addCopies } from '../services/books.js';
 import { setCopyCondition } from '../services/loans.js';
+import { pageHref } from './links.js';
 
 export const COVER_GRADIENTS = [
   'linear-gradient(150deg,#0b2545,#123a5f)',
@@ -179,7 +180,7 @@ export async function openBookDetail({ bookId, user, portal, onChanged }) {
     <div class="divider"></div>
     <dl class="detail-list">
       <dt>Shelf</dt><dd>${esc(shelf ? shelfLabel(shelf) : 'Unassigned')}</dd>
-      <dt>Where to find it</dt><dd>${esc(shelf ? shelf.location : 'Ask at the circulation desk')}</dd>
+      <dt>Exact location</dt><dd>${esc(book.shelfLocation || (shelf ? shelf.location : 'Ask at the circulation desk'))}</dd>
       <dt>Subject</dt><dd>${esc(book.subject || '—')}</dd>
       <dt>Publisher</dt><dd>${esc(book.publisher || '—')}${book.publicationYear ? ` · ${esc(book.publicationYear)}` : ''}</dd>
       <dt>Availability</dt><dd>${formatNumber(book.availableCopies)} available · ${formatNumber(book.borrowedCopies)} on loan${num(book.reservedCopies) ? ` · ${formatNumber(book.reservedCopies)} on hold` : ''}</dd>
@@ -224,7 +225,7 @@ export async function openBookDetail({ bookId, user, portal, onChanged }) {
   const editBtn = actions.querySelector('[data-edit]');
   if (editBtn) editBtn.addEventListener('click', () => {
     modal.close();
-    window.location.hash = `#/books/${book.id}/edit`;
+    window.location.href = pageHref('books.edit', { id: book.id }, { portal: isAdministrator(user) ? 'admin' : 'staff' });
   });
   const addCopiesBtn = actions.querySelector('[data-add-copies]');
   if (addCopiesBtn) addCopiesBtn.addEventListener('click', async () => {

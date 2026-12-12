@@ -30,8 +30,29 @@ export async function render(container, ctx) {
     repo.list('loans', {})
   ]);
 
-  const state = { q: '', subject: '', category: '', level: '', purpose: '', page: 1, perPage: 12 };
+  const state = { q: '', group: '', subject: '', category: '', level: '', purpose: '', page: 1, perPage: 12 };
   const active = books.filter((b) => b.status !== 'archived');
+
+  // The seven reading areas the school asked to see. A title belongs to the
+  // first group that matches its category or subject; everything else is Other.
+  const PREFERENCE_GROUPS = [
+    { key: 'mathematics', label: 'Mathematics', test: (text) => /math/i.test(text) },
+    { key: 'science', label: 'Science', test: (text) => /physics|chemistry|biology|science|ict|agric/i.test(text) },
+    { key: 'english', label: 'English and Literature', test: (text) => /english|literature/i.test(text) },
+    { key: 'reference', label: 'Dictionaries and Reference', test: (text) => /dictionar|reference|encyclop/i.test(text) },
+    { key: 'atlas', label: 'Atlas and Geography', test: (text) => /atlas|geograph/i.test(text) },
+    { key: 'newspapers', label: 'Newspapers and General Knowledge', test: (text) => /newspaper|periodical|general|current affairs/i.test(text) }
+  ];
+  function groupFor(book) {
+    const text = `${book.category || ''} ${book.subject || ''}`;
+    return PREFERENCE_GROUPS.find((group) => group.test(text)) || { key: 'other', label: 'Other' };
+  }
+  const copiesByBook = new Map();
+  for (const copy of copies) copiesByBook.set(copy.bookId, (copiesByBook.get(copy.bookId) || 0) + 1);
+  const groupCounts = [...PREFERENCE_GROUPS, { key: 'other', label: 'Other' }].map((group) => {
+    const titles = active.filter((book) => groupFor(book).key === group.key);
+    return { ...group, titles: titles.length, copies: titles.reduce((sum, book) => sum + (copiesByBook.get(book.id) || 0), 0) };
+  });
 
   const subjectRows = distribution(books, copies, (book) => book.subject || 'Unclassified');
   const categoryRows = distribution(books, copies, (book) => book.category || 'Unclassified', { useCopies: false });
@@ -48,8 +69,8 @@ export async function render(container, ctx) {
   container.innerHTML = `
     <div class="page-header">
       <div>
-        <h1>Book classification</h1>
-        <p>Classify every title by subject, category, academic level and reading purpose. Used by the catalogue filters and by student recommendations.</p>
+        <h1>Book preferences &amp; categories</h1>
+        <p>The seven reading areas used by the catalogue, plus academic level and reading purpose.</p>
       </div>
       <div class="actions">
         ${can(user, 'books.manage') ? `<button type="button" class="btn btn-primary" id="bulk-classify">${icon('filter')} Classify titles</button>` : ''}
@@ -57,11 +78,13 @@ export async function render(container, ctx) {
       </div>
     </div>
 
-    <div class="stat-grid mb-3">
-      <div class="stat"><span class="stat-icon">${icon('books')}</span><div class="stat-meta"><div class="stat-label">Titles classified</div><div class="stat-value">${formatNumber(active.length - unclassified)}</div><div class="stat-sub">of ${formatNumber(active.length)} active titles</div></div></div>
-      <div class="stat is-amber"><span class="stat-icon">${icon('alert')}</span><div class="stat-meta"><div class="stat-label">Missing a preference</div><div class="stat-value">${formatNumber(unclassified)}</div><div class="stat-sub">level or purpose not set</div></div></div>
-      <div class="stat is-teal"><span class="stat-icon">${icon('grid')}</span><div class="stat-meta"><div class="stat-label">Subjects</div><div class="stat-value">${formatNumber(subjectRows.length)}</div><div class="stat-sub">${formatNumber(categoryRows.length)} categories</div></div></div>
-      <div class="stat is-purple"><span class="stat-icon">${icon('star')}</span><div class="stat-meta"><div class="stat-label">Most requested</div><div class="stat-value" style="font-size:.95rem">${esc(truncate(popular[0]?.title || 'No loans yet', 26))}</div><div class="stat-sub">${formatNumber(demand.get(popular[0]?.id) || 0)} loans</div></div></div>
+    <div class="pref-grid mb-3">
+      ${groupCounts.map((group) => `
+        <button type="button" class="pref-card ${state.group === group.key ? 'is-active' : ''}" data-group="${group.key}" aria-pressed="${state.group === group.key}">
+          <span class="pref-label">${esc(group.label)}</span>
+          <span class="pref-value">${formatNumber(group.titles)}</span>
+          <span class="pref-sub">${formatNumber(group.copies)} copies</span>
+        </button>`).join('')}
     </div>
 
     <div class="dashboard-grid mb-3">
@@ -130,6 +153,7 @@ export async function render(container, ctx) {
   function filtered() {
     const q = state.q.trim().toLowerCase();
     return active.filter((book) => {
+      if (state.group && groupFor(book).key !== state.group) return false;
       if (state.subject && book.subject !== state.subject) return false;
       if (state.category && book.category !== state.category) return false;
       if (state.level && (book.academicLevel || 'All levels') !== state.level) return false;
@@ -335,6 +359,17 @@ export async function render(container, ctx) {
       ctx.refresh();
     });
   }
+
+  container.querySelectorAll('.pref-card').forEach((card) => card.addEventListener('click', () => {
+    state.group = state.group === card.dataset.group ? '' : card.dataset.group;
+    state.page = 1;
+    container.querySelectorAll('.pref-card').forEach((other) => {
+      const activeNow = other.dataset.group === state.group;
+      other.classList.toggle('is-active', activeNow);
+      other.setAttribute('aria-pressed', String(activeNow));
+    });
+    renderResults();
+  }));
 
   container.querySelector('#class-search').addEventListener('input', debounce((e) => {
     state.q = e.target.value; state.page = 1; renderTable();
