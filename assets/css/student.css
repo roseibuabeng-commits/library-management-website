@@ -1,6 +1,6 @@
 /* ---------------------------------------------------------- student portal
    Adjustments applied on top of main.css for /student/ pages. */
-.portal-student .sidebar { background: linear-gradient(175deg, #0d3b45 0%, #0e5b63 55%, #102f46 100%); }
+.portal-student .sidebar { background: #0d5b63; }
 .portal-student .sidebar-brand .brand-sub { color: #9fd9de; }
 .portal-student .book-card { transition: transform .16s ease, box-shadow .16s ease; }
 .portal-student .book-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md, 0 8px 24px rgba(16,47,70,.12)); }

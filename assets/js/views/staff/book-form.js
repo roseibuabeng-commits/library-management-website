@@ -1,9 +1,9 @@
 /**
- * Add / edit a book title, including cover upload, shelf assignment and the
- * initial batch of physical copies.
+ * Add / edit a book title, shelf assignment and the initial batch of physical
+ * copies. No cover artwork is used in this design.
  */
 import { icon } from '../../core/icons.js';
-import { bookCover, shelfLabel, openLabelSheet } from '../../portal/shared.js';
+import { shelfLabel, openLabelSheet } from '../../portal/shared.js';
 import { toast, validateForm, setButtonLoading, emptyState } from '../../core/ui.js';
 import { escapeHtml as esc, num, now } from '../../core/util.js';
 import {
@@ -11,7 +11,6 @@ import {
   bookSubjectOptions, suggestBookCode, DEFAULT_CATEGORIES, DEFAULT_SUBJECTS
 } from '../../services/books.js';
 import { listShelves } from '../../services/shelves.js';
-import { uploadCoverImage, isImage } from '../../services/storage.js';
 import { openModal } from '../../core/ui.js';
 import { runProtectedChange } from '../../portal/approval.js';
 import { pageHref } from '../../portal/links.js';
@@ -167,26 +166,6 @@ export async function render(container, ctx) {
 
         <div class="stack">
           <div class="card">
-            <div class="card-header"><h2>Cover image</h2></div>
-            <div class="card-body">
-              <div id="cover-preview" style="max-width:190px;margin:0 auto 1rem">
-                ${existing?.coverUrl ? bookCover(existing) : `
-                  <div class="book-cover"><div class="cover-fallback" style="background:linear-gradient(150deg,#0b2545,#123a5f)">
-                    <span class="cf-mark">TSS Library</span>
-                    <span class="cf-title">Cover preview</span>
-                    <span class="cf-author">Upload an image</span>
-                  </div></div>`}
-              </div>
-              <div class="field mb-0">
-                <label for="cover-file">Upload cover (JPG, PNG or WebP, max 4 MB)</label>
-                <input class="input" id="cover-file" type="file" accept="image/png,image/jpeg,image/webp">
-                <span class="hint">Images are resized automatically. Leave empty to use the designed cover.</span>
-              </div>
-              ${existing?.coverUrl ? '<button type="button" class="btn btn-ghost btn-sm mt-1" id="remove-cover">Remove cover image</button>' : ''}
-            </div>
-          </div>
-
-          <div class="card">
             <div class="card-body stack">
               <button type="submit" class="btn btn-primary btn-lg btn-block" id="save-book">
                 ${icon('save')} ${isEdit ? 'Save changes' : 'Add book to collection'}
@@ -218,7 +197,6 @@ export async function render(container, ctx) {
   const shelfSelect = form.elements.shelfId;
   const shelfHint = container.querySelector('#shelf-hint');
   const codeInput = form.elements.bookCode;
-  let coverValue = { coverUrl: existing?.coverUrl || '', coverPath: existing?.coverPath || '' };
   let manualCode = Boolean(existing);
 
   function updateShelfHint() {
@@ -237,32 +215,6 @@ export async function render(container, ctx) {
     syncAvailable();
   }
   codeInput.addEventListener('input', () => { manualCode = true; });
-
-  const coverInput = container.querySelector('#cover-file');
-  coverInput.addEventListener('change', async () => {
-    const file = coverInput.files && coverInput.files[0];
-    if (!file) return;
-    if (!isImage(file)) { toast('Choose a JPG, PNG or WebP image.', 'error'); coverInput.value = ''; return; }
-    try {
-      toast('Uploading cover…', 'info', { timeout: 1500 });
-      coverValue = await uploadCoverImage(file);
-      const preview = container.querySelector('#cover-preview');
-      preview.innerHTML = `<img src="${esc(coverValue.coverUrl)}" alt="Cover preview" style="width:100%;border-radius:10px;box-shadow:var(--shadow-md)">`;
-      toast('Cover uploaded.', 'success');
-    } catch (err) {
-      toast(err.message, 'error');
-    }
-  });
-
-  const removeCover = container.querySelector('#remove-cover');
-  if (removeCover) removeCover.addEventListener('click', () => {
-    coverValue = { coverUrl: '', coverPath: '' };
-    container.querySelector('#cover-preview').innerHTML = `
-      <div class="book-cover"><div class="cover-fallback" style="background:linear-gradient(150deg,#0b2545,#123a5f)">
-        <span class="cf-mark">TSS Library</span><span class="cf-title">Cover removed</span><span class="cf-author">The designed cover will be used</span>
-      </div></div>`;
-    toast('Cover image removed.', 'info');
-  });
 
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -303,8 +255,6 @@ export async function render(container, ctx) {
       description: values.description,
       shelfId: values.shelfId,
       shelfLocation: values.shelfLocation,
-      coverUrl: coverValue.coverUrl,
-      coverPath: coverValue.coverPath,
       featured: Boolean(values.featured)
     };
     try {

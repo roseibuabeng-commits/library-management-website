@@ -14,11 +14,6 @@ function loginForBook(id) {
   return `/student/login.html?next=${encodeURIComponent(`/student/book-details.html?id=${id}`)}`;
 }
 
-function coverFallback(book) {
-  const title = esc(book.title || 'Book');
-  return `<div class="cover-thumb" aria-hidden="true" style="display:grid;place-items:center;background:linear-gradient(150deg,#102f46,#16a085);color:#fff;font-weight:700;font-size:.8rem;text-align:center;padding:.5rem;min-height:150px">${title.slice(0, 42)}</div>`;
-}
-
 function renderFeatured(books) {
   const host = el('featured-books');
   if (!host) return;
@@ -32,18 +27,14 @@ function renderFeatured(books) {
     return;
   }
 
-  host.innerHTML = picks.map((book) => `
-    <a class="book-card" href="${loginForBook(book.id)}" style="text-decoration:none;color:inherit">
-      ${coverFallback(book)}
-      <div class="book-card-body">
-        <h3 class="book-title">${esc(book.title)}</h3>
-        <p class="book-author">${esc(book.author || 'Author not recorded')}</p>
-        <div class="row wrap" style="gap:.3rem;margin-top:.35rem">
-          <span class="badge ${num(book.availableCopies) > 0 ? 'badge-green' : 'badge-amber'}">${num(book.availableCopies) > 0 ? `${num(book.availableCopies)} on shelf` : 'All copies on loan'}</span>
-          <span class="badge badge-teal no-dot">${esc(book.category || 'General')}</span>
-        </div>
-      </div>
-    </a>`).join('');
+  host.innerHTML = `<div class="featured-list">${picks.map((book) => `
+    <a class="featured-row" href="${loginForBook(book.id)}">
+      <span class="featured-main">
+        <strong>${esc(book.title)}</strong>
+        <span class="small muted">${esc(book.author || 'Author not recorded')}${book.category ? ` · ${esc(book.category)}` : ''}</span>
+      </span>
+      <span class="badge ${num(book.availableCopies) > 0 ? 'badge-green' : 'badge-amber'}">${num(book.availableCopies) > 0 ? `${num(book.availableCopies)} on shelf` : 'All copies on loan'}</span>
+    </a>`).join('')}</div>`;
 }
 
 function renderStats(books) {

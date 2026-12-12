@@ -46,7 +46,7 @@ test('homepage fills counters and featured titles from the demo catalogue', asyn
   assert.notEqual(doc.getElementById('stat-titles').textContent.trim(), '—');
   assert.match(doc.getElementById('stat-titles').textContent, /\d/);
   assert.match(doc.getElementById('stat-copies').textContent, /\d/);
-  assert.ok(doc.getElementById('featured-books').querySelectorAll('a.book-card').length > 0, 'featured cards render');
+  assert.ok(doc.getElementById('featured-books').querySelectorAll('a.featured-row').length > 0, 'featured titles render as plain rows');
   assert.ok(doc.getElementById('public-announcement').textContent.includes('Library notice'), 'public notice renders');
   assert.equal(doc.getElementById('search-results-card').hidden, true, 'results stay hidden until a search runs');
 

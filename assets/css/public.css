@@ -36,3 +36,13 @@ body.public-page { background: #fff; }
   .public-search .input { flex: 1 1 100%; }
   .public-search .btn { width: 100%; }
 }
+
+/* Minimal homepage list instead of cover cards. */
+.featured-list { display: grid; border: 1px solid var(--border); border-radius: var(--radius-lg); background: #fff; overflow: hidden; }
+.featured-row { display: flex; align-items: center; justify-content: space-between; gap: 1rem; padding: .8rem 1rem; border-bottom: 1px solid var(--border); color: inherit; text-decoration: none; }
+.featured-row:last-child { border-bottom: 0; }
+.featured-row:hover { background: var(--gray-50, #f4f7fb); text-decoration: none; }
+.featured-main { display: grid; gap: .1rem; min-width: 0; }
+.featured-main strong { font-size: .9rem; color: var(--navy); font-weight: 600; }
+.public-hero, .public-section { padding-top: 2.5rem; padding-bottom: 2.5rem; }
+.public-hero h1 { max-width: 26ch; }

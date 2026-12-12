@@ -914,3 +914,44 @@ body.modal-open { overflow: hidden; }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
 }
+
+/* ============================================================================
+   MINIMAL THEME OVERRIDES
+   The school asked for a plain, professional interface: navy/teal/white, no
+   photographs, gradients, book-cover artwork or decorative animation. These
+   rules flatten the components while keeping the same layout and controls.
+   ========================================================================== */
+.site-header, .topbar { background: #fff; backdrop-filter: none; }
+.hero { background: var(--gray-50, #f4f7fb); }
+.hero .inner { display: block; padding: 2.8rem 0 3rem; }
+.hero h1 { font-size: clamp(1.8rem, 3vw, 2.5rem); margin: .8rem 0 .7rem; }
+.hero .lead { margin-bottom: 1.35rem; max-width: 640px; }
+.hero .eyebrow { box-shadow: none; }
+.hero-visual, .hero-stats, .photo, .floating-card { display: none !important; }
+.section-pad { padding: 2.5rem 0; }
+.section-title { text-align: left; margin: 0 0 1.5rem; max-width: 720px; }
+.feature-card, .portal-card, .card, .stat, .pref-card, .resource-card { box-shadow: none; }
+.portal-card { border-radius: var(--radius-lg); padding: 1.5rem; min-height: 0; }
+.portal-card.staff { background: var(--navy); }
+.portal-card.student { background: #0d737f; }
+.portal-card p { margin-bottom: 1.1rem; }
+.portal-card ul { margin-bottom: 1.1rem; }
+.site-footer { background: var(--navy); padding: 2.25rem 0 1.5rem; }
+.btn-primary { box-shadow: none; }
+.btn, .book-card, .pref-card, .nav-link { transition: none; }
+.book-card:hover, .pref-card:hover { transform: none; box-shadow: none; border-color: var(--border); }
+.book-cover { background: var(--gray-50, #f4f7fb) !important; border: 1px solid var(--border); box-shadow: none !important; }
+.book-cover.is-plain { display: flex; flex-direction: column; justify-content: flex-end; gap: .25rem; padding: .6rem; }
+.book-cover .cf-mark { color: var(--teal-700); font-size: .56rem; letter-spacing: .08em; text-transform: uppercase; }
+.book-cover .cf-title { color: var(--navy); font-size: .74rem; font-weight: 700; line-height: 1.25; }
+.book-cover .cover-fallback { background: none !important; padding: 0; }
+.cover-thumb-lg { width: 110px; box-shadow: none; }
+.thumb { box-shadow: none; }
+.skeleton { animation: none; background: var(--ink-100); }
+.scanner-frame::after { animation: none; }
+@media (max-width: 900px) {
+  .hero .inner { padding: 2rem 0 2.25rem; }
+}
+/* No decorative motion: dialogs, toasts and menus appear without transitions.
+   Loading spinners are kept because they communicate real waiting. */
+.modal-backdrop, .modal, .toast, .dropdown-menu, .book-card, .pref-card { animation: none !important; }

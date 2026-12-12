@@ -17,37 +17,15 @@ import { describeCopy, updateCopy, addCopies } from '../services/books.js';
 import { setCopyCondition } from '../services/loans.js';
 import { pageHref } from './links.js';
 
-export const COVER_GRADIENTS = [
-  'linear-gradient(150deg,#0b2545,#123a5f)',
-  'linear-gradient(150deg,#0d737f,#0a5f68)',
-  'linear-gradient(150deg,#14324f,#1e4570)',
-  'linear-gradient(150deg,#0a5f68,#063e44)',
-  'linear-gradient(150deg,#243b53,#102a43)'
-];
-
-export function coverGradient(book) {
-  const text = String(book?.title || 'book');
-  let hash = 0;
-  for (let i = 0; i < text.length; i++) hash = (hash * 31 + text.charCodeAt(i)) % 9973;
-  return COVER_GRADIENTS[hash % COVER_GRADIENTS.length];
-}
-
 /**
- * Book cover markup with a designed fallback (no broken images).
- * @param {object} book
+ * Plain catalogue tile. The school asked for no cover artwork or stock images,
+ * so this is a flat text block that still identifies the title in tables.
  */
 export function bookCover(book, { className = '' } = {}) {
   const title = esc(truncate(book?.title || 'Untitled', 70));
-  const author = esc(truncate(book?.author || 'TSS Library', 40));
-  if (book?.coverUrl) {
-    return `<div class="book-cover ${className}"><img src="${esc(book.coverUrl)}" alt="Cover of ${title}" loading="lazy" onerror="this.parentElement.classList.add('cover-missing')"></div>`;
-  }
-  return `<div class="book-cover ${className}">
-    <div class="cover-fallback" style="background:${coverGradient(book)}">
-      <span class="cf-mark">TSS Library</span>
-      <span class="cf-title">${title}</span>
-      <span class="cf-author">${author}</span>
-    </div>
+  return `<div class="book-cover is-plain ${className}">
+    <span class="cf-mark">TSS Library</span>
+    <span class="cf-title">${title}</span>
   </div>`;
 }
 

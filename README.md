@@ -40,7 +40,7 @@ The school's upgrade request (15 points) is implemented across both portals:
 
 | Area | Where |
 | --- | --- |
-| Richer book records (academic level, reading purpose, keywords, shelf location, cover, copies) | Add / Edit Book, classification workspace |
+| Richer book records (academic level, reading purpose, keywords, exact shelf location, copies) | Add / Edit Book, classification workspace |
 | Advanced statistics from live records — 18 administrator counters, issue/return trend, shelves, subjects, categories, top titles, overdue and attention lists | Dashboard, Reports |
 | Book classification and reading-preference workspace | `/staff/classification.html` |
 | Administrator Approval Centre (before → proposed diff, approve, reject, ask for information, withdraw) | `/admin/approvals.html` |
@@ -58,6 +58,10 @@ Routine circulation — issuing, returning, renewing and holding a copy — is *
 
 ---
 
+## Design
+
+The interface is deliberately minimal: navy `#102f46`, teal `#16a085`, white and light grey, DM Sans, plain backgrounds and flat cards. There are **no photographs, book-cover artwork, decorative banners or large illustrations** — only a small logo mark and small functional icons (navigation, actions, status). Loading spinners and dialogs are the only motion. `bookCover()` renders a flat text tile purely to identify a title where a thumbnail would otherwise sit.
+
 ## Portals and modules
 
 The site is **multi-page**: every module below is its own HTML document in its own folder, linked by ordinary `<a href>` navigation. No module is a hidden section of another page, and there is no single-page router. A shared module, `assets/js/portal/page.js`, restores the session, runs the authentication/role guard, draws the sidebar and imports only that page's view. Page addresses and navigation come from `assets/js/portal/pages.js`; cross-page links come from `assets/js/portal/links.js`.
@@ -69,8 +73,8 @@ Public pages: `/index.html` (search preview, live stock counters, featured title
 | Module | What it does |
 | --- | --- |
 | Dashboard | Administrators: 18 live counters, pending approvals, issue/return trend, staff activity, shelf and subject charts, most-borrowed titles and a "needs attention" list. Staff: collection snapshot, own requests, borrowing chart, permissions and notices |
-| Books Collection | Searchable catalogue of titles, filters, covers, availability, copy panels |
-| Add / Edit Book | Title details, cover upload, initial copies, shelf assignment, barcode generation |
+| Books Collection | Searchable catalogue of titles, filters, availability, copy panels |
+| Add / Edit Book | Title details, exact location, initial copies, shelf assignment, barcode generation |
 | Shelves | The nine school shelves, capacity, location and the copies assigned to each |
 | Borrowing & Returns | Issue by copy, return, renew, mark lost/damaged, per-loan history |
 | Reservations | Queue with positions, hold a copy, release a hold, cancel, expire stale holds |
@@ -182,7 +186,7 @@ A **book** is a title; a **copy** is the thing on the shelf. `TSS-FIC-0001-02` i
 │   ├── css/staff.css           Staff console components
 │   ├── css/admin.css           Administrator console components
 │   ├── css/student.css         Student portal components
-│   ├── img/                    Logo and hero photograph
+│   ├── img/                    Small logo mark only (no photographs)
 │   ├── js/
 │   │   ├── firebase-config.js  Backend switch and placeholders
 │   │   ├── core/               Icons, DOM/date utils, db + backends, auth,

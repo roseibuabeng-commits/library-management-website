@@ -13,3 +13,11 @@
   .auth-main { padding: 2rem 1rem; }
   .auth-panel { max-width: 460px; width: 100%; }
 }
+
+/* Minimal sign-in layout: no decorative side panel or gradient banner. */
+.auth-shell { display: block; min-height: 100vh; background: var(--gray-50, #f4f7fb); }
+.auth-aside { display: none !important; }
+.auth-main { min-height: 100vh; padding: 2.5rem 1rem; background: transparent; }
+.auth-panel { background: #fff; border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 1.75rem; box-shadow: none; margin: 0 auto; }
+.auth-head .eyebrow { letter-spacing: .08em; }
+@media (max-width: 640px) { .auth-panel { padding: 1.25rem; } }

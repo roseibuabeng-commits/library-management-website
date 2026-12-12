@@ -26,7 +26,7 @@ npm run test:views
 | 7 | Public pages (landing, staff login, student login, student register) | Done | All internal links resolve; demo credentials shown only in demo mode |
 | 8 | QR / barcode generation and camera scanning | Done | Vendored qrcode, jsQR, JsBarcode; manual entry fallback |
 | 9 | Firestore rules and indexes | Written, not run | Static review only — no Firebase project, no emulator run |
-| 10 | Storage rules | Written, not run | Published-PDF gating, support attachments, cover images |
+| 10 | Storage rules | Written, not run | Published-PDF gating and support attachments |
 | 11 | Cloud Functions (18 callables) | Written, not run | `node --check` passes; needs a Blaze project to deploy |
 | 12 | `firebase.json`, `.firebaserc` | Done | Hosting ignore list, security headers, emulator ports |
 | 13 | Tests (data layer, features, governance, views, interactions) | Done | 85 passing |

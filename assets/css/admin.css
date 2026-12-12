@@ -1,6 +1,6 @@
 /* ------------------------------------------------------- administrator portal
    Adjustments applied on top of main.css for /admin/ pages. */
-.portal-admin .sidebar { background: linear-gradient(175deg, #0b2437 0%, #102f46 55%, #14506b 100%); }
+.portal-admin .sidebar { background: #0b2437; }
 .portal-admin .sidebar-brand .brand-sub { color: #f5c26b; }
 .portal-admin .nav-link.is-active { background: rgba(245, 194, 107, .16); }
 .portal-admin .nav-link.is-active::before { background: #f5c26b; }

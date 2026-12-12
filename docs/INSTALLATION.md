@@ -130,7 +130,7 @@ What each part does:
 | --- | --- |
 | `firestore.rules` | Role-based access for every collection (see [SECURITY.md](SECURITY.md)) |
 | `firestore.indexes.json` | Composite indexes used by notifications, activity, reservations, loans, books, digital resources, change requests, administrator appointments, support tickets and contact messages |
-| `storage.rules` | Private PDFs (published only for students) and cover images |
+| `storage.rules` | Private PDFs (published only for students) and support attachments |
 | `functions/index.js` | `createStaffAccount`, `updateStaffAccount`, `deleteStaffAccount`, `createStudentAccount`, `updateStudentAccount`, `createReservation`, `cancelReservation`, `resolveStudentLogin`, `updateStaffPermissions`, `appointAdministrator`, `reviewAdministratorAppointment`, `submitChangeRequest`, `reviewChangeRequest`, `createSupportTicket`, `updateSupportTicket`, `sendContactMessage`, `administratorSetupStatus`, `initialiseAdministrator` |
 
 All functions are deployed to **europe-west1**, matching `functionsRegion` in
