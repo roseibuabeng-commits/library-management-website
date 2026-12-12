@@ -53,8 +53,8 @@ export async function render(container, ctx) {
           <div class="card-header"><h2>Contact the library</h2></div>
           <div class="card-body tight">
             <dl class="detail-list compact">
-              <dt>Email</dt><dd>${esc(settings.email)}</dd>
-              <dt>Phone</dt><dd>${esc(settings.phone)}</dd>
+              <dt>Email</dt><dd>${esc(settings.email || 'tsslibrarymanagement@gmail.com')}</dd>
+              <dt>Phone</dt><dd>${esc(settings.phone || 'Not recorded yet')}</dd>
               <dt>Librarian</dt><dd>${esc(settings.librarianName || 'Not recorded yet')}</dd>
               <dt>Shelves</dt><dd>${settings.shelfCount ? `${esc(String(settings.shelfCount))} recorded` : 'Not recorded yet'}</dd>
               <dt>Opening hours</dt><dd>${esc(settings.weeklyOpeningHours || 'Not recorded yet')}</dd>

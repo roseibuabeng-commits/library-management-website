@@ -15,6 +15,7 @@ function apply(settings) {
     if (field === 'shelves') value = settings.shelfCount ? `${settings.shelfCount} shelves` : '';
     if (value === null || value === undefined) value = '';
     value = String(value).trim();
+    if (!value && field === 'email') value = 'tsslibrarymanagement@gmail.com';
     if (!value) value = el.dataset.empty || 'Not recorded yet';
     if (el.tagName === 'A' && field === 'email') {
       el.textContent = value;

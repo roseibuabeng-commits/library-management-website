@@ -10,15 +10,15 @@ export const SETTINGS_ID = 'library';
 
 export const DEFAULT_SETTINGS = {
   id: SETTINGS_ID,
-  schoolName: 'Tema Secondary School',
-  libraryName: 'TSS Library',
+  schoolName: '',
+  libraryName: '',
   librarianName: '',
   shelfCount: null,
   libraryNotes: '',
   motto: 'Knowledge, Discipline, Service',
   address: '',
   phone: '',
-  email: 'tsslibrarymanagement@gmail.com',
+  email: '',
   academicYear: '2025/2026',
   maxBooksPerStudent: 3,
   loanDurationDays: 14,

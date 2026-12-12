@@ -248,6 +248,9 @@ test('only a different administrator can approve an access request, and the deci
 });
 
 test('library information is recorded manually and saved', async () => {
+  assert.equal(settingsSvc.DEFAULT_SETTINGS.schoolName, '', 'school name is not pre-filled');
+  assert.equal(settingsSvc.DEFAULT_SETTINGS.libraryName, '', 'library name is not pre-filled');
+  assert.equal(settingsSvc.DEFAULT_SETTINGS.email, '', 'contact email is not pre-filled');
   assert.equal(settingsSvc.DEFAULT_SETTINGS.librarianName, '', 'librarian name is not pre-filled');
   assert.equal(settingsSvc.DEFAULT_SETTINGS.shelfCount, null, 'shelf count is not pre-filled');
   assert.equal(settingsSvc.DEFAULT_SETTINGS.address, '', 'location is not pre-filled');

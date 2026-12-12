@@ -573,15 +573,17 @@ export function buildSeedData(nowMs = Date.now()) {
   /* ----------------------------------------------------------- settings */
   const settings = [{
     id: 'library',
-    schoolName: 'Tema Secondary School',
-    libraryName: 'TSS Library',
-    librarianName: 'Mrs. Akosua Boateng',
-    shelfCount: 9,
-    libraryNotes: 'Reference works and newspapers are for use in the reading room. Textbooks may be borrowed for the loan period set in the library policy.',
+    // Library identity and contact details are entered by the administrator
+    // in Settings. They are deliberately blank in a fresh installation.
+    schoolName: '',
+    libraryName: '',
+    librarianName: '',
+    shelfCount: null,
+    libraryNotes: '',
     motto: 'Knowledge, Discipline, Service',
-    address: 'Community 11, Tema, Greater Accra Region, Ghana',
-    phone: '+233 24 555 0100',
-    email: 'tsslibrarymanagement@gmail.com',
+    address: '',
+    phone: '',
+    email: '',
     academicYear: '2025/2026',
     maxBooksPerStudent: 3,
     loanDurationDays: 14,
@@ -596,7 +598,7 @@ export function buildSeedData(nowMs = Date.now()) {
     notifyOverdueDaysBefore: 2,
     digitalAllowDownloadDefault: true,
     digitalMaxFileSizeMb: 25,
-    weeklyOpeningHours: 'Mon–Fri 8:00 am – 5:00 pm · Sat 9:00 am – 1:00 pm',
+    weeklyOpeningHours: '',
     returnPolicy: 'Return books to the circulation desk by the due date. Books may be returned during library hours; the desk scans the copy label and stamps the return.',
     overduePolicy: 'Overdue borrowers are notified and cannot borrow again until the book is returned. Repeated lateness is reported to the form tutor.',
     lostDamagedPolicy: 'A lost or damaged copy must be reported immediately. The borrower replaces the copy or pays its current value; the record is marked lost or damaged.',
@@ -606,7 +608,7 @@ export function buildSeedData(nowMs = Date.now()) {
     },
     approvalNotifyReviewers: true,
     publicStatistics: true,
-    publicAnnouncement: 'Library open Monday to Friday 8:00 am – 5:00 pm and Saturday 9:00 am – 1:00 pm. Borrowing is free for every registered student.',
+    publicAnnouncement: 'Borrowing is free for every registered student. Library information and opening hours are published here once the administrator records them.',
     updatedAt: day(30, nowMs),
     updatedBy: 'stf_akosua'
   }];

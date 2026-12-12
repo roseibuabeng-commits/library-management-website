@@ -109,7 +109,7 @@ export async function render(container, ctx) {
     const f = (name, label, value, opts = {}) => `
       <div class="field ${opts.span ? 'span-2' : ''}">
         <label for="set-${name}">${esc(label)}</label>
-        <input class="input" id="set-${name}" name="${name}" type="${opts.type || 'text'}" value="${esc(value ?? '')}" ${canManage ? '' : 'disabled'}>
+        <input class="input" id="set-${name}" name="${name}" type="${opts.type || 'text'}" value="${esc(value ?? '')}" ${opts.placeholder ? `placeholder="${esc(opts.placeholder)}"` : ''} ${canManage ? '' : 'disabled'}>
         ${opts.hint ? `<span class="hint">${esc(opts.hint)}</span>` : ''}
       </div>`;
 
@@ -127,7 +127,7 @@ export async function render(container, ctx) {
             ${f('motto', 'School motto', settings.motto, { span: true })}
             ${f('address', 'Library location / address', settings.address, { span: true })}
             ${f('phone', 'Library contact number', settings.phone)}
-            ${f('email', 'Official library email', settings.email, { type: 'email' })}
+            ${f('email', 'Official library email', settings.email, { type: 'email', placeholder: 'tsslibrarymanagement@gmail.com' })}
             ${f('academicYear', 'Academic year', settings.academicYear)}
             ${f('weeklyOpeningHours', 'Library opening hours', settings.weeklyOpeningHours, { hint: 'e.g. Monday – Friday 8:00 am – 5:00 pm.' })}
             <div class="field span-2">
