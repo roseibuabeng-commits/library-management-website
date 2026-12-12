@@ -1,0 +1,38 @@
+/* -------------------------------------------------------------- public pages
+   Landing page, About and Contact. These pages do not use the portal shell. */
+body.public-page { background: #fff; }
+.public-hero { padding: clamp(3rem, 7vw, 6rem) 0 3rem; }
+.public-hero h1 { max-width: 18ch; }
+.public-section { padding: 3.5rem 0; }
+.public-section.alt { background: var(--gray-50, #f4f7fb); }
+.public-section h2 { font-size: clamp(1.4rem, 2.5vw, 2rem); letter-spacing: -.02em; margin-bottom: .75rem; }
+.feature-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 1.1rem; }
+.value-card { background: var(--card, #fff); border: 1px solid var(--border); border-radius: 14px; padding: 1.3rem; }
+.value-card .value-icon { width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; background: var(--teal-50); color: var(--teal-600); margin-bottom: .8rem; }
+.value-card h3 { font-size: 1rem; margin-bottom: .35rem; }
+.value-card p { font-size: .875rem; color: var(--ink-500); margin: 0; }
+.about-grid { display: grid; grid-template-columns: 1.15fr .85fr; gap: 2rem; align-items: start; }
+.rule-list { counter-reset: rules; list-style: none; padding: 0; margin: 0; }
+.rule-list li { counter-increment: rules; position: relative; padding: .7rem 0 .7rem 2.4rem; border-bottom: 1px solid var(--border); font-size: .9rem; }
+.rule-list li::before { content: counter(rules); position: absolute; left: 0; top: .6rem; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: var(--teal-50); color: var(--teal-700); display: grid; place-items: center; font-size: .75rem; font-weight: 700; }
+.contact-grid { display: grid; grid-template-columns: .9fr 1.1fr; gap: 2rem; align-items: start; }
+.contact-card { background: var(--card, #fff); border: 1px solid var(--border); border-radius: 14px; padding: 1.4rem; }
+.contact-list { list-style: none; padding: 0; margin: 0; display: grid; gap: .9rem; }
+.contact-list li { display: flex; gap: .7rem; font-size: .88rem; }
+.contact-list .ci { width: 34px; height: 34px; border-radius: 9px; background: var(--teal-50); color: var(--teal-700); display: grid; place-items: center; flex: none; }
+@media (max-width: 900px) { .about-grid, .contact-grid { grid-template-columns: 1fr; } }
+
+/* public catalogue preview -------------------------------------------------- */
+.public-search .input { min-width: 0; }
+.book-card { display: flex; flex-direction: column; background: #fff; border: 1px solid var(--border); border-radius: 14px; overflow: hidden; transition: transform .16s ease, box-shadow .16s ease; }
+.book-card:hover { transform: translateY(-2px); box-shadow: 0 12px 26px rgba(16, 47, 70, .10); }
+.book-card .cover-thumb { aspect-ratio: 3 / 4; width: 100%; }
+.book-card-body { padding: .8rem .85rem 1rem; }
+.book-card .book-title { font-size: .92rem; margin: 0 0 .2rem; line-height: 1.3; }
+.book-card .book-author { font-size: .78rem; color: var(--ink-500); margin: 0; }
+#search-results-card .table td, #search-results-card .table th { vertical-align: middle; }
+@media (max-width: 640px) {
+  .public-search .row { flex-wrap: wrap !important; }
+  .public-search .input { flex: 1 1 100%; }
+  .public-search .btn { width: 100%; }
+}

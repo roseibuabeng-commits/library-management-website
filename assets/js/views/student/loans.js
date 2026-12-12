@@ -8,6 +8,7 @@ import { computeLoanStatus, daysOverdue } from '../../domain/circulation.js';
 import { bookCover } from '../../portal/shared.js';
 import { daysBetween, escapeHtml as esc, formatDate, num, truncate } from '../../core/util.js';
 import { getSettings, policyFromSettings } from '../../services/settings.js';
+import { pageHref } from '../../portal/links.js';
 
 export const title = 'My Borrowing';
 export const permission = 'loans.viewOwn';
@@ -32,7 +33,7 @@ export async function render(container, ctx) {
         <p>${current.length} of ${policy.maxBooksPerStudent} books on loan · loan period ${policy.loanDurationDays} days.</p>
       </div>
       <div class="actions">
-        <a class="btn btn-secondary" href="#/catalogue">${icon('search')} Find another book</a>
+        <a class="btn btn-secondary" href="${pageHref('catalogue')}">${icon('search')} Find another book</a>
       </div>
     </div>
 
@@ -52,7 +53,7 @@ export async function render(container, ctx) {
         iconName: 'books',
         title: 'No books on loan',
         message: 'When you borrow a book it will appear here with its due date.',
-        action: '<a class="btn btn-primary" href="#/catalogue">Browse the catalogue</a>'
+        action: '<a class="btn btn-primary" href="' + pageHref('catalogue') + '">Browse the catalogue</a>'
       })}</div></div>`;
       return;
     }

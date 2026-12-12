@@ -40,13 +40,13 @@ The school's upgrade request (15 points) is implemented across both portals:
 | --- | --- |
 | Richer book records (academic level, reading purpose, keywords, shelf location, cover, copies) | Add / Edit Book, classification workspace |
 | Advanced statistics from live records — 18 administrator counters, issue/return trend, shelves, subjects, categories, top titles, overdue and attention lists | Dashboard, Reports |
-| Book classification and reading-preference workspace | `#/classification` |
-| Administrator Approval Centre (before → proposed diff, approve, reject, ask for information, withdraw) | `#/approvals` |
+| Book classification and reading-preference workspace | `/staff/classification.html` |
+| Administrator Approval Centre (before → proposed diff, approve, reject, ask for information, withdraw) | `/admin/approvals.html` |
 | Multiple administrators through a two-person appointment workflow | Staff Management → Appointments |
 | Per-account permissions on top of role defaults (29 permissions, 9 groups) | Staff Management → Accounts → Permissions |
-| Staff dashboard with own requests, activity, permissions and notifications | `#/dashboard` (staff branch) |
-| Settings information centre (school, system status, policies, accounts, approvals, support) | `#/settings` |
-| Contact / report-a-problem tickets, 11 categories, five statuses, printable receipt, private conversation | `#/support` (both portals) |
+| Staff dashboard with own requests, activity, permissions and notifications | `/staff/dashboard.html` |
+| Settings information centre (school, system status, policies, accounts, approvals, support) | `/admin/settings.html` |
+| Contact / report-a-problem tickets, 11 categories, five statuses, printable receipt, private conversation | `/student/support.html`, `/staff/support.html` |
 | Activity monitoring and audit export | Staff Management → Activity & audit, Reports |
 | Security rules, indexes, storage rules and Cloud Functions for the new collections | `firestore.rules`, `firestore.indexes.json`, `storage.rules`, `functions/index.js` |
 
@@ -57,6 +57,10 @@ Routine circulation — issuing, returning, renewing and holding a copy — is *
 ---
 
 ## Portals and modules
+
+The site is **multi-page**: every module below is its own HTML document in its own folder, linked by ordinary `<a href>` navigation. No module is a hidden section of another page, and there is no single-page router. A shared module, `assets/js/portal/page.js`, restores the session, runs the authentication/role guard, draws the sidebar and imports only that page's view. Page addresses and navigation come from `assets/js/portal/pages.js`; cross-page links come from `assets/js/portal/links.js`.
+
+Public pages: `/index.html` (search preview, live stock counters, featured titles, announcement), `/about.html` (mission, services, rules, hours), `/contact.html` (contact details plus a form that writes a `contactMessages` record through the `sendContactMessage` Cloud Function).
 
 **Staff console** (`/staff/`)
 
@@ -149,11 +153,26 @@ A **book** is a title; a **copy** is the thing on the shelf. `TSS-FIC-0001-02` i
 ## Project structure
 
 ```
-├── index.html                  Public landing page
-├── staff/                      Staff portal + sign-in
-├── student/                    Student portal, sign-in, registration
+├── index.html                  Public landing page (search, stats, featured, notice)
+├── about.html                  Public: mission, services, rules, opening hours
+├── contact.html                Public: contact details and contact form
+├── staff/                      18 documents: sign-in, dashboard, catalogue, shelves,
+│                               circulation, students, reservations, requests, reports,
+│                               notifications, support, settings, book forms
+├── admin/                      23 documents: sign-in, dashboard, book/shelf/borrowing
+│                               management, staff, permissions, approvals, appointments,
+│                               students, digital library, reports, analytics, logs,
+│                               support tickets, notifications, settings
+├── student/                    13 documents: sign-in, register, dashboard, catalogue,
+│                               book details, borrowings, reservations, digital library,
+│                               recommendations, notifications, profile, support
 ├── assets/
 │   ├── css/main.css            Design system, layout, components, print styles
+│   ├── css/auth.css            Sign-in and registration screens
+│   ├── css/public.css          Landing, About and Contact pages
+│   ├── css/staff.css           Staff console components
+│   ├── css/admin.css           Administrator console components
+│   ├── css/student.css         Student portal components
 │   ├── img/                    Logo and hero photograph
 │   ├── js/
 │   │   ├── firebase-config.js  Backend switch and placeholders
@@ -165,9 +184,11 @@ A **book** is a title; a **copy** is the thing on the shelf. `TSS-FIC-0001-02` i
 │   │   │                       approvals, admin, support
 │   │   ├── domain/             Pure business rules: circulation, reservations,
 │   │   │                       recommendations, reports
-│   │   ├── portal/             Shell, router, shared components (scanner,
-│   │   │                       support tickets, approval prompt), entry points
-│   │   └── views/staff|student 15 staff views + 8 student views
+│   │   ├── public/             Homepage catalogue preview and contact form
+│   │   ├── portal/             Page registry + guard + shell (page.js), links,
+│   │   │                       sign-in screens, scanner, support components
+│   │   └── views/              15 staff, 10 student and 2 admin-only views
+│   │                           (shared staff views serve the admin pages too)
 │   └── vendor/                 qrcode, jsQR, JsBarcode (MIT, vendored)
 ├── functions/                  Cloud Functions (accounts, reservations,
 │                               approvals, appointments, permissions, support)
@@ -185,7 +206,7 @@ A **book** is a title; a **copy** is the thing on the shelf. `TSS-FIC-0001-02` i
 ## Testing
 
 ```bash
-npm test                  # 74 tests: data layer, features, governance, views and interactions
+npm test                  # 82 tests: data layer, features, governance, views, pages
 npm run test:views        # DOM smoke tests only (jsdom)
 ```
 
@@ -193,7 +214,7 @@ The data-layer suite exercises the real services against the real IndexedDB back
 
 The governance suite drives the real approval workflow (queue → approve → applied, reject, self-review refusal, permission overrides, two-person appointments, last-administrator protection) and the support ticket lifecycle (numbering, privacy, replies, status changes, printable receipt data).
 
-The view suite renders all 15 staff views and all 8 student views with the demo dataset inside jsdom, catching import errors, template crashes and empty output, then drives the real search, filter and tab controls.
+The view suite renders all 15 staff views and all 8 student views with the demo dataset inside jsdom, catching import errors, template crashes and empty output, then drives the real search, filter and tab controls. The pages suite checks the multi-page structure itself: every registered page has an HTML document, every `data-page` is in the registry, every internal link and asset resolves on disk, every navigation item points at a real file, no page still uses the retired hash router, and the contact service validates before writing.
 
 The 15-point manual/automated checklist and its *actual* verified status is in [docs/CHECKLIST.md](docs/CHECKLIST.md) — no feature is claimed as verified just because it exists.
 
@@ -212,6 +233,14 @@ firebase deploy --only hosting
 
 **This repository has not been deployed**: no Firebase project credentials, API key or service account were available in the build environment. The configuration file contains placeholders and the owner must paste the real web-app config before going live.
 
+## Public pages and the contact inbox
+
+The landing page reads `books` and `settings/library` without signing in, so the catalogue preview, stock counters, featured titles and the school's public notice are real database values rather than typed-in copy. Copy records, loans, students and staff remain private. An administrator controls the notice and can switch the live counters off in **System Settings → School & library identity**; when the setting is off the homepage hides the counters and says so.
+
+Messages from `/contact.html` go through the `sendContactMessage` Cloud Function (rate-limited to three per email address per hour, validation on the server) into `contactMessages`. The support team reads and marks them in **Administrator → Support Tickets → Website messages**. The public form never claims success unless the write succeeded, and it never writes directly to Firestore.
+
+---
+
 ## Security
 
 The security model, what the rules enforce and the known limitations are documented in [docs/SECURITY.md](docs/SECURITY.md). Key points:
@@ -227,7 +256,7 @@ The security model, what the rules enforce and the known limitations are documen
 
 ## Status
 
-Working and tested in demo mode (72 automated tests). The approval workflow, staff permissions, administrator appointments, support tickets, classification and settings information centre are implemented and exercised against the real demo services. Live Firebase deployment is pending the school's project credentials (see INSTALLATION); rules, indexes and the 15 Cloud Functions are written and syntax-checked but not yet deployed or emulator-tested.
+Working and tested in demo mode (82 automated tests). The approval workflow, staff permissions, administrator appointments, support tickets, classification and settings information centre are implemented and exercised against the real demo services. Live Firebase deployment is pending the school's project credentials (see INSTALLATION); rules, indexes and the 16 Cloud Functions are written and syntax-checked but not yet deployed or emulator-tested.
 
 "Recommended for You" is deliberately **not** presented as AI: it is a deterministic, explainable rule set (chosen interests, category popularity, the student's class and borrowing history), and every suggestion shows the reason it was picked.
 

@@ -1,0 +1,15 @@
+/* ---------------------------------------------------------------- auth pages
+   Sign-in and registration screens. Layered on main.css; these rules only
+   adjust the authentication layout and the demo credential helper. */
+.auth-shell { min-height: 100vh; }
+.auth-panel .eyebrow { color: var(--teal-600); }
+.auth-aside .feature-list li { color: #dbe7f0; }
+.auth-aside .feature-list svg { color: var(--teal-300, #7fd4d9); }
+.auth-panel #demo-note { margin-top: 1.25rem; }
+.auth-panel #demo-note .card { box-shadow: none; }
+.auth-main { align-items: center; }
+@media (max-width: 900px) {
+  .auth-aside { display: none; }
+  .auth-main { padding: 2rem 1rem; }
+  .auth-panel { max-width: 460px; width: 100%; }
+}

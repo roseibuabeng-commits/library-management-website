@@ -112,7 +112,7 @@ export async function createResourceFromUpload(meta, actor, { policy = null } = 
         type: 'digital',
         title: 'New digital resource',
         message: `“${title}” is now available in the digital library (${doc.subject}).`,
-        link: '/student/#/digital'
+        link: '/student/digital-library.html'
       })));
     } catch (err) {
       console.warn('[tss] could not notify students about the new resource', err);

@@ -40,6 +40,9 @@ export const DEFAULT_SETTINGS = {
     bookArchive: true, classification: true, digital: true, settings: true
   },
   approvalNotifyReviewers: true,
+  // Public homepage controls (approved for publication by the school).
+  publicStatistics: true,
+  publicAnnouncement: 'Library open Monday to Friday 8:00 am – 5:00 pm and Saturday 9:00 am – 1:00 pm. Bring your student ID card to borrow.',
   updatedAt: null,
   updatedBy: null
 };
@@ -53,7 +56,8 @@ export const EDITABLE_SETTING_FIELDS = [
   'notifyOnReservationReady', 'notifyOverdueDaysBefore',
   'digitalAllowDownloadDefault', 'digitalMaxFileSizeMb', 'weeklyOpeningHours',
   'returnPolicy', 'overduePolicy', 'lostDamagedPolicy',
-  'approvalRequiredFor', 'approvalNotifyReviewers'
+  'approvalRequiredFor', 'approvalNotifyReviewers',
+  'publicStatistics', 'publicAnnouncement'
 ];
 
 let cache = null;

@@ -15,6 +15,7 @@ import {
 } from '../../services/books.js';
 import { listShelves } from '../../services/shelves.js';
 import { runProtectedChange } from '../../portal/approval.js';
+import { pageHref } from '../../portal/links.js';
 
 export const title = 'Books Collection';
 export const permission = 'books.view';
@@ -45,7 +46,7 @@ export async function render(container, ctx) {
       </div>
       <div class="actions">
         <button type="button" class="btn btn-secondary" id="export-books">${icon('download')} Export CSV</button>
-        ${can(user, 'books.manage') ? `<a class="btn btn-primary" href="#/books/new">${icon('bookPlus')} Add new book</a>` : ''}
+        ${can(user, 'books.manage') ? `<a class="btn btn-primary" href="${pageHref('books.new')}">${icon('bookPlus')} Add new book</a>` : ''}
       </div>
     </div>
 
@@ -107,7 +108,7 @@ export async function render(container, ctx) {
         iconName: 'books',
         title: 'No books match these filters',
         message: 'Try a different search term, clear the filters, or add a new title to the collection.',
-        action: can(user, 'books.manage') ? '<a class="btn btn-primary" href="#/books/new">Add a book</a>' : ''
+        action: can(user, 'books.manage') ? '<a class="btn btn-primary" href="' + pageHref('books.new') + '">Add a book</a>' : ''
       });
       return;
     }

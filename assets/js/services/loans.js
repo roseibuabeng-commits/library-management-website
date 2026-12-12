@@ -154,7 +154,7 @@ export async function issueLoan({ copyId = '', barcode = '', studentUid, actor, 
     type: 'borrow',
     title: 'Borrowing confirmed',
     message: `You borrowed “${loanDoc.bookTitle}” (${copy.barcode}). It is due on ${formatDate(dueDateValue)}.`,
-    link: '/student/#/loans'
+    link: '/student/my-borrowings.html'
   });
   await logActivity({
     actor, action: 'loan.issue', entityType: 'loan', entityId: loanId,
@@ -228,7 +228,7 @@ export async function returnLoan({ loanId, actor, condition = 'good', note = '' 
     type: 'returned',
     title: 'Return recorded',
     message: `“${loan.bookTitle}” was returned on ${formatDate(returnedAt)}. Thank you!`,
-    link: '/student/#/loans'
+    link: '/student/my-borrowings.html'
   });
   await logActivity({
     actor, action: 'loan.return', entityType: 'loan', entityId: loanId,
@@ -273,7 +273,7 @@ export async function renewLoan({ loanId, actor }) {
     type: 'due',
     title: 'Loan renewed',
     message: `“${loan.bookTitle}” is now due on ${formatDate(newDue)}.`,
-    link: '/student/#/loans'
+    link: '/student/my-borrowings.html'
   });
   await logActivity({
     actor, action: 'loan.renew', entityType: 'loan', entityId: loanId,
@@ -325,7 +325,7 @@ export async function setCopyCondition({ copyId, status, note = '', actor }) {
       type: 'account',
       title: 'Book recorded as lost',
       message: `“${loan.bookTitle}” (${copy.barcode}) has been recorded as lost on your account. Please speak to the library office.`,
-      link: '/student/#/loans'
+      link: '/student/my-borrowings.html'
     });
   } else {
     await repo.update('bookCopies', copyId, {
@@ -379,7 +379,7 @@ export async function sendDueReminders({ actor, daysAhead = null } = {}) {
       message: overdue
         ? `“${loan.bookTitle}” was due on ${formatDate(loan.dueDate)} (${loan.overdueDays} ${loan.overdueDays === 1 ? 'day' : 'days'} overdue). Please return it to the library.`
         : `“${loan.bookTitle}” is due on ${formatDate(loan.dueDate)}. Return or renew it at the library desk.`,
-      link: '/student/#/loans'
+      link: '/student/my-borrowings.html'
     });
     await repo.update('loans', loan.id, { lastReminderAt: now() });
     sent += 1;

@@ -14,6 +14,7 @@ import { listShelves } from '../../services/shelves.js';
 import { uploadCoverImage, isImage } from '../../services/storage.js';
 import { openModal } from '../../core/ui.js';
 import { runProtectedChange } from '../../portal/approval.js';
+import { pageHref } from '../../portal/links.js';
 
 export const title = 'Add New Book';
 export const permission = 'books.manage';
@@ -23,14 +24,14 @@ export async function render(container, ctx) {
   const [shelves, books] = await Promise.all([listShelves({ includeArchived: false }), listBooks()]);
   const existing = isEdit ? await getBook(ctx.params.id) : null;
   if (isEdit && !existing) {
-    container.innerHTML = emptyState({ iconName: 'books', title: 'Book not found', message: 'This record may have been removed.', action: '<a class="btn btn-primary" href="#/books">Back to collection</a>' });
+    container.innerHTML = emptyState({ iconName: 'books', title: 'Book not found', message: 'This record may have been removed.', action: '<a class="btn btn-primary" href="' + pageHref('books') + '">Back to collection</a>' });
     return;
   }
   if (!shelves.length) {
     container.innerHTML = emptyState({
       iconName: 'shelves', title: 'Create a shelf first',
       message: 'Every book must be assigned to a shelf so students can find the physical copy.',
-      action: '<a class="btn btn-primary" href="#/shelves">Manage shelves</a>'
+      action: '<a class="btn btn-primary" href="' + pageHref('shelves') + '">Manage shelves</a>'
     });
     return;
   }
@@ -126,7 +127,7 @@ export async function render(container, ctx) {
                   <div class="field">
                     <label>Physical copies</label>
                     <input class="input" value="${copies.length}" disabled>
-                    <span class="hint"><a href="#/books">Return to the collection</a> to add copies or edit labels.</span>
+                    <span class="hint"><a href="${pageHref('books')}">Return to the collection</a> to add copies or edit labels.</span>
                   </div>
                   <div class="field">
                     <label>Record status</label>
@@ -185,7 +186,7 @@ export async function render(container, ctx) {
               <button type="submit" class="btn btn-primary btn-lg btn-block" id="save-book">
                 ${icon('save')} ${isEdit ? 'Save changes' : 'Add book to collection'}
               </button>
-              <a class="btn btn-secondary btn-block" href="#/books">Cancel</a>
+              <a class="btn btn-secondary btn-block" href="${pageHref('books')}">Cancel</a>
               <p class="hint mb-0 center">Titles with copies on loan cannot be archived until the copies are returned.</p>
             </div>
           </div>
@@ -334,7 +335,7 @@ export async function render(container, ctx) {
                 <dt>Barcodes</dt><dd class="mono small">${created.map((c) => esc(c.barcode)).join('<br>')}</dd>
               </dl>
               <p class="small muted mt-2">Print and attach a label to each copy so it can be scanned at the desk.</p>`,
-            footer: `<a class="btn btn-secondary" href="#/books">Back to collection</a>
+            footer: `<a class="btn btn-secondary" href="${pageHref('books')}">Back to collection</a>
               <button type="button" class="btn btn-primary" data-print>${icon('printer')} Print labels now</button>`,
             onMount: ({ root, close }) => {
               root.querySelector('[data-print]').addEventListener('click', () => {

@@ -11,6 +11,7 @@ import { escapeHtml as esc, formatDate, isEmail } from '../../core/util.js';
 import { updateOwnProfile } from '../../services/students.js';
 import { interestOptionsFromBooks, recommendBooks } from '../../domain/recommendations.js';
 import { getSettings } from '../../services/settings.js';
+import { pageHref } from '../../portal/links.js';
 
 export const title = 'My Profile';
 export const permission = 'profile.edit';
@@ -79,7 +80,7 @@ export async function render(container, ctx) {
 
       <div class="stack">
         <div class="card">
-          <div class="card-header"><h2>Recommended for you</h2><a href="#/catalogue" class="small">Catalogue</a></div>
+          <div class="card-header"><h2>Recommended for you</h2><a href="${pageHref('catalogue')}" class="small">Catalogue</a></div>
           <div class="card-body">
             ${recommendations.length ? recommendations.map(({ book, reasons }) => `
               <button type="button" class="queue-item" data-book="${esc(book.id)}" style="width:100%;text-align:left;background:none;border:0;border-bottom:1px solid var(--border);cursor:pointer">

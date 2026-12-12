@@ -11,6 +11,7 @@ import { can } from '../../core/permissions.js';
 import { listShelves, createShelf, updateShelf, archiveShelf, restoreShelf, DEFAULT_SHELF_TEMPLATES } from '../../services/shelves.js';
 import { runProtectedChange, askChangeReason } from '../../portal/approval.js';
 import { approvalNeeded, submitChange } from '../../services/approvals.js';
+import { pageHref } from '../../portal/links.js';
 
 export const title = 'Library Shelves';
 export const permission = 'shelves.manage';
@@ -281,7 +282,7 @@ export async function render(container, ctx) {
             <tbody>
               ${Array.from(byBook.entries()).map(([bookId, entry]) => `
                 <tr>
-                  <td><a href="#/books">${esc(entry.title)}</a></td>
+                  <td><a href="${pageHref('books')}">${esc(entry.title)}</a></td>
                   <td class="num">${entry.total}</td>
                   <td class="num">${entry.available}</td>
                 </tr>`).join('')}
@@ -290,7 +291,7 @@ export async function render(container, ctx) {
         </div>
         <p class="hint mt-2">${shelfCopies.length} copies on this shelf · ${titleCounts.get(shelf.id) || 0} titles catalogued there.</p>`
         : emptyState({ iconName: 'shelves', title: 'No copies on this shelf', message: 'Assign copies to this shelf when adding books.' }),
-      footer: `<a class="btn btn-secondary" href="#/books">Open collection</a>
+      footer: `<a class="btn btn-secondary" href="${pageHref('books')}">Open collection</a>
         <button type="button" class="btn btn-primary" data-close>Close</button>`,
       onMount: ({ root, close }) => root.querySelector('[data-close]').addEventListener('click', close)
     });

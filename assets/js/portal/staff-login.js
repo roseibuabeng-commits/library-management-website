@@ -8,7 +8,7 @@ import { icon } from '../core/icons.js';
 import { demoCredentialsHtml, safeNextPath, setFormBusy, showFormError, wirePasswordToggles, wireDemoFill } from './auth-ui.js';
 
 const params = new URLSearchParams(window.location.search);
-const next = safeNextPath(params.get('next'), '/staff/');
+const next = safeNextPath(params.get('next'), '/staff/dashboard.html');
 
 async function boot() {
   await initDb();

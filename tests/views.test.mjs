@@ -113,12 +113,32 @@ const STUDENT_VIEWS = [
   ['digital', './views/student/digital.js'],
   ['notifications', './views/student/notifications.js'],
   ['profile', './views/student/profile.js'],
-  ['support', './views/student/support.js']
+  ['support', './views/student/support.js'],
+  ['recommendations', './views/student/recommendations.js'],
+  ['book-details', './views/student/book-details.js', { bookDetails: true }]
 ];
 
-for (const [name, file] of STUDENT_VIEWS) {
+for (const [name, file, extra] of STUDENT_VIEWS) {
   test(`student view renders: ${name}`, async () => {
-    const ctx = makeCtx(student, 'student');
+    const ctx = makeCtx(student, 'student', extra?.bookDetails
+      ? { query: new URLSearchParams(`id=${(await repo.list('books', {}))[0].id}`) }
+      : {});
+    const { mod, html } = await renderView(`../assets/js/${file.slice(2)}`, ctx);
+    assert.equal(typeof mod.title, 'string', 'view exports a title');
+    assert.ok(html.length > 200, `view rendered markup (got ${html.length} chars)`);
+    assert.ok(!/undefined<\/|>undefined</.test(html), 'no stray "undefined" text in markup');
+  });
+}
+
+/* ---------------------------------------------------------- admin-only views */
+const ADMIN_VIEWS = [
+  ['permissions', './views/admin/permissions.js'],
+  ['analytics', './views/admin/analytics.js']
+];
+
+for (const [name, file] of ADMIN_VIEWS) {
+  test(`admin view renders: ${name}`, async () => {
+    const ctx = makeCtx(staffUser, 'admin');
     const { mod, html } = await renderView(`../assets/js/${file.slice(2)}`, ctx);
     assert.equal(typeof mod.title, 'string', 'view exports a title');
     assert.ok(html.length > 200, `view rendered markup (got ${html.length} chars)`);

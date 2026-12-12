@@ -102,7 +102,7 @@ export async function requestAppointment({ staffUid, reason }, actor) {
   await notifyAdministrators({
     title: 'Administrator appointment awaiting approval',
     message: `${actor.name} proposed ${target.fullName} as an administrator.`,
-    link: '/staff/#/staff'
+    link: '/admin/staff-management.html'
   });
   await logActivity({
     actor, action: 'admin.appointment_request', entityType: 'adminAppointment', entityId: record.id,
@@ -160,7 +160,7 @@ export async function reviewAppointment(id, decision, comment, actor) {
       type: 'announcement',
       title: 'You are now an administrator',
       message: `${actor.name} approved your appointment. Sign out and back in to see administrator tools.`,
-      link: '/staff/#/dashboard'
+      link: '/staff/dashboard.html'
     });
   } else {
     await notify({
@@ -168,7 +168,7 @@ export async function reviewAppointment(id, decision, comment, actor) {
       type: 'announcement',
       title: 'Administrator appointment declined',
       message: `${actor.name} declined the appointment${patch.reviewComments ? `: ${patch.reviewComments}` : '.'}`,
-      link: '/staff/#/dashboard'
+      link: '/staff/dashboard.html'
     });
   }
   await logActivity({
@@ -207,7 +207,7 @@ export async function updateStaffPermissions(targetUid, overrides, actor) {
     type: 'announcement',
     title: 'Your library permissions were updated',
     message: `${actor.name} changed your permissions. Sign out and back in for the change to apply.`,
-    link: '/staff/#/dashboard'
+    link: '/staff/dashboard.html'
   });
   await logActivity({
     actor, action: 'staff.permissions', entityType: 'staff', entityId: targetUid,
@@ -259,7 +259,7 @@ export async function restoreStaffAccess(targetUid, actor) {
     type: 'announcement',
     title: 'Your account has been restored',
     message: `${actor.name} restored your library access.`,
-    link: '/staff/#/dashboard'
+    link: '/staff/dashboard.html'
   });
   await logActivity({
     actor, action: 'staff.restore', entityType: 'staff', entityId: targetUid,
@@ -283,7 +283,7 @@ export async function demoteAdministrator(targetUid, actor) {
     type: 'announcement',
     title: 'Administrator access removed',
     message: `${actor.name} removed your administrator privileges. You now have librarian access.`,
-    link: '/staff/#/dashboard'
+    link: '/staff/dashboard.html'
   });
   await logActivity({
     actor, action: 'admin.demote', entityType: 'staff', entityId: targetUid,

@@ -27,6 +27,7 @@ import { listTickets, ticketCounts } from '../../services/support.js';
 import { listActivity, describeActivity } from '../../services/activity.js';
 import { listNotifications } from '../../services/notifications.js';
 import { openScanner } from '../../portal/shared.js';
+import { pageHref } from '../../portal/links.js';
 
 export const title = 'Dashboard';
 export const permission = 'dashboard.view';
@@ -111,8 +112,8 @@ async function renderAdministrator(container, ctx, data) {
         <p>Administrator overview for ${esc(new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))}. Every figure is calculated from the library records.</p>
       </div>
       <div class="actions">
-        ${can(user, 'books.manage') ? `<a class="btn btn-secondary" href="#/books/new">${icon('bookPlus')} Add book</a>` : ''}
-        ${can(user, 'approvals.review') && counts.open ? `<a class="btn btn-primary" href="#/approvals">${icon('checkCircle')} Review ${counts.open} request${counts.open === 1 ? '' : 's'}</a>` : '<a class="btn btn-primary" href="#/approvals">Approval centre</a>'}
+        ${can(user, 'books.manage') ? `<a class="btn btn-secondary" href="${pageHref('books.new')}">${icon('bookPlus')} Add book</a>` : ''}
+        ${can(user, 'approvals.review') && counts.open ? `<a class="btn btn-primary" href="${pageHref('approvals')}">${icon('checkCircle')} Review ${counts.open} request${counts.open === 1 ? '' : 's'}</a>` : '<a class="btn btn-primary" href="' + pageHref('approvals') + '">Approval centre</a>'}
       </div>
     </div>
 
@@ -145,7 +146,7 @@ async function renderAdministrator(container, ctx, data) {
         <div class="card">
           <div class="card-header">
             <h2>Pending change requests</h2>
-            <a class="link" href="#/approvals">Open approval centre ${icon('arrowRight')}</a>
+            <a class="link" href="${pageHref('approvals')}">Open approval centre ${icon('arrowRight')}</a>
           </div>
           <div class="card-body ${requests.length ? 'tight' : ''}">
             ${requests.length ? `<div class="table-wrap">
@@ -159,7 +160,7 @@ async function renderAdministrator(container, ctx, data) {
                       <td><span class="row-title">${esc(request.requestedByName)}</span><span class="row-sub">${esc(ROLE_LABELS[request.requestedByRole] || request.requestedByRole)}</span></td>
                       <td class="small">${esc(relativeTime(request.createdAt))}</td>
                       <td>${badge(statusMeta(request.status).label, statusMeta(request.status).tone)}</td>
-                      <td class="actions"><a class="btn btn-secondary btn-sm" href="#/approvals?request=${esc(request.id)}">Review</a></td>
+                      <td class="actions"><a class="btn btn-secondary btn-sm" href="${pageHref('approvals', { request: request.id })}">Review</a></td>
                     </tr>`;
                   }).join('')}
                 </tbody>
@@ -181,7 +182,7 @@ async function renderAdministrator(container, ctx, data) {
         </div>
 
         <div class="card">
-          <div class="card-header"><h2>Recent activity by staff</h2><a class="link" href="#/staff">Staff &amp; audit ${icon('arrowRight')}</a></div>
+          <div class="card-header"><h2>Recent activity by staff</h2><a class="link" href="${pageHref('staff')}">Staff &amp; audit ${icon('arrowRight')}</a></div>
           <div class="card-body tight">
             ${data.logs.length ? `<div class="table-wrap"><table class="table table-compact">
               <thead><tr><th>Who</th><th>Action</th><th>When</th></tr></thead>
@@ -197,14 +198,14 @@ async function renderAdministrator(container, ctx, data) {
 
       <div class="stack">
         <div class="card">
-          <div class="card-header"><h2>Collection by shelf</h2><a class="link" href="#/shelves">Shelves</a></div>
+          <div class="card-header"><h2>Collection by shelf</h2><a class="link" href="${pageHref('shelves')}">Shelves</a></div>
           <div class="card-body">
             ${hbarChart({ rows: shelfRows.map((row) => ({ label: row.label, value: row.value })), ariaLabel: 'Copies per shelf' })}
           </div>
         </div>
 
         <div class="card">
-          <div class="card-header"><h2>Copies by subject</h2><a class="link" href="#/classification">Classify</a></div>
+          <div class="card-header"><h2>Copies by subject</h2><a class="link" href="${pageHref('classification')}">Classify</a></div>
           <div class="card-body">
             ${hbarChart({ rows: subjectRows.map((row) => ({ label: row.label, value: row.value })), color: '#0b2545', ariaLabel: 'Copies per subject' })}
           </div>
@@ -241,7 +242,7 @@ async function renderAdministrator(container, ctx, data) {
         </div>
 
         <div class="card">
-          <div class="card-header"><h2>Most borrowed</h2><a class="link" href="#/reports">Reports</a></div>
+          <div class="card-header"><h2>Most borrowed</h2><a class="link" href="${pageHref('reports')}">Reports</a></div>
           <div class="card-body tight">
             ${topBooks.length ? `<div class="table-wrap"><table class="table table-compact">
               <thead><tr><th>Title</th><th class="right">Loans</th></tr></thead>
@@ -254,9 +255,9 @@ async function renderAdministrator(container, ctx, data) {
           <div class="card-header"><h2>Needs attention</h2></div>
           <div class="card-body">
             <div class="stack" style="gap:.6rem">
-              ${data.overdue.length ? `<a class="alert alert-error" href="#/reports" style="text-decoration:none">${icon('clock')}<div><strong>${data.overdue.length} overdue ${data.overdue.length === 1 ? 'loan' : 'loans'}</strong><div class="small">Oldest: ${esc(data.overdue[0].bookTitle || 'a book')} — ${esc(data.overdue[0].studentName || 'a reader')}</div></div></a>` : `<div class="alert alert-success">${icon('check')}<div>No overdue loans right now.</div></div>`}
-              ${appointments.length ? `<a class="alert alert-warn" href="#/staff" style="text-decoration:none">${icon('shield')}<div><strong>${appointments.length} administrator appointment awaiting approval</strong><div class="small">${esc(appointments[0].staffName)} was nominated by ${esc(appointments[0].requestedByName)}.</div></div></a>` : ''}
-              ${tickets.length ? `<a class="alert alert-info" href="#/support" style="text-decoration:none">${icon('help')}<div><strong>${tickets.length} open support ${tickets.length === 1 ? 'ticket' : 'tickets'}</strong><div class="small">${esc(tickets[0].title)}</div></div></a>` : ''}
+              ${data.overdue.length ? `<a class="alert alert-error" href="${pageHref('reports')}" style="text-decoration:none">${icon('clock')}<div><strong>${data.overdue.length} overdue ${data.overdue.length === 1 ? 'loan' : 'loans'}</strong><div class="small">Oldest: ${esc(data.overdue[0].bookTitle || 'a book')} — ${esc(data.overdue[0].studentName || 'a reader')}</div></div></a>` : `<div class="alert alert-success">${icon('check')}<div>No overdue loans right now.</div></div>`}
+              ${appointments.length ? `<a class="alert alert-warn" href="${pageHref('staff')}" style="text-decoration:none">${icon('shield')}<div><strong>${appointments.length} administrator appointment awaiting approval</strong><div class="small">${esc(appointments[0].staffName)} was nominated by ${esc(appointments[0].requestedByName)}.</div></div></a>` : ''}
+              ${tickets.length ? `<a class="alert alert-info" href="${pageHref('support')}" style="text-decoration:none">${icon('help')}<div><strong>${tickets.length} open support ${tickets.length === 1 ? 'ticket' : 'tickets'}</strong><div class="small">${esc(tickets[0].title)}</div></div></a>` : ''}
               ${data.stats.lost || data.stats.damaged ? `<div class="alert alert-warn">${icon('alert')}<div><strong>${data.stats.lost} lost · ${data.stats.damaged} damaged</strong><div class="small">Record replacements or write-offs from the circulation desk.</div></div></div>` : ''}
             </div>
           </div>
@@ -281,8 +282,8 @@ function renderStaff(container, ctx, data) {
         <p>${esc(ROLE_LABELS[user.role] || user.role)} · ${esc(user.staffId || '')} · ${esc(new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }))}</p>
       </div>
       <div class="actions">
-        ${can(user, 'circulation.issue') ? `<a class="btn btn-primary" href="#/circulation?tab=issue">${icon('swap')} Issue a book</a>` : ''}
-        ${can(user, 'books.manage') ? `<a class="btn btn-secondary" href="#/books/new">${icon('bookPlus')} Add book</a>` : ''}
+        ${can(user, 'circulation.issue') ? `<a class="btn btn-primary" href="${pageHref('circulation', { tab: 'issue' })}">${icon('swap')} Issue a book</a>` : ''}
+        ${can(user, 'books.manage') ? `<a class="btn btn-secondary" href="${pageHref('books.new')}">${icon('bookPlus')} Add book</a>` : ''}
       </div>
     </div>
 
@@ -292,7 +293,7 @@ function renderStaff(container, ctx, data) {
         <strong>Changes to library records need administrator approval.</strong>
         <div class="small">Additions, edits, copy counts, shelf moves and classifications are submitted as requests. Circulation at the desk (issue, return, renew, hold) stays immediate.</div>
       </div>
-      <a class="btn btn-secondary btn-sm" href="#/approvals">My requests</a>
+      <a class="btn btn-secondary btn-sm" href="${pageHref('approvals')}">My requests</a>
     </div>
 
     <div class="stat-grid mb-3">
@@ -305,7 +306,7 @@ function renderStaff(container, ctx, data) {
     <div class="dashboard-grid">
       <div class="stack">
         <div class="card">
-          <div class="card-header"><h2>My submitted requests</h2><a class="link" href="#/approvals">All requests</a></div>
+          <div class="card-header"><h2>My submitted requests</h2><a class="link" href="${pageHref('approvals')}">All requests</a></div>
           <div class="card-body tight" id="my-requests">
             <div class="loading-block"><span class="spinner spinner-dark"></span>Loading your requests…</div>
           </div>
@@ -345,12 +346,12 @@ function renderStaff(container, ctx, data) {
             </div>
             ${extra.length ? `<p class="hint mt-2">Granted to you individually: ${esc(extra.map((e) => e.label).join(', '))}.</p>` : ''}
             ${revoked.length ? `<p class="hint mt-1">Removed from your account: ${esc(revoked.map((e) => e.label).join(', '))}.</p>` : ''}
-            <p class="hint mt-2">Permissions are set by an administrator. If something you need is missing, use <a href="#/support">Help &amp; support</a>.</p>
+            <p class="hint mt-2">Permissions are set by an administrator. If something you need is missing, use <a href="${pageHref('support')}">Help &amp; support</a>.</p>
           </div>
         </div>
 
         <div class="card">
-          <div class="card-header"><h2>Notifications</h2><a class="link" href="#/notifications">All ${data.unread ? `(${data.unread} unread)` : ''}</a></div>
+          <div class="card-header"><h2>Notifications</h2><a class="link" href="${pageHref('notifications')}">All ${data.unread ? `(${data.unread} unread)` : ''}</a></div>
           <div class="card-body tight">
             ${data.notifications.length ? `<div class="notif-list">${data.notifications.slice(0, 5).map((n) => `
               <div class="notif-item ${n.read ? '' : 'is-unread'}">
@@ -367,12 +368,12 @@ function renderStaff(container, ctx, data) {
           <div class="card-header"><h2>Quick actions</h2></div>
           <div class="card-body">
             <div class="quick-actions" style="display:grid;gap:.5rem">
-              ${can(user, 'books.view') ? `<a class="btn btn-secondary" href="#/books">${icon('books')} Browse collection</a>` : ''}
-              ${can(user, 'circulation.issue') ? `<a class="btn btn-secondary" href="#/circulation">${icon('swap')} Circulation desk</a>` : ''}
-              ${can(user, 'students.view') ? `<a class="btn btn-secondary" href="#/students">${icon('users')} Students</a>` : ''}
-              ${can(user, 'reservations.view') ? `<a class="btn btn-secondary" href="#/reservations">${icon('bookmark')} Reservations</a>` : ''}
+              ${can(user, 'books.view') ? `<a class="btn btn-secondary" href="${pageHref('books')}">${icon('books')} Browse collection</a>` : ''}
+              ${can(user, 'circulation.issue') ? `<a class="btn btn-secondary" href="${pageHref('circulation')}">${icon('swap')} Circulation desk</a>` : ''}
+              ${can(user, 'students.view') ? `<a class="btn btn-secondary" href="${pageHref('students')}">${icon('users')} Students</a>` : ''}
+              ${can(user, 'reservations.view') ? `<a class="btn btn-secondary" href="${pageHref('reservations')}">${icon('bookmark')} Reservations</a>` : ''}
               ${can(user, 'books.view') ? `<button type="button" class="btn btn-secondary" id="scan-any">${icon('camera')} Scan a copy</button>` : ''}
-              <a class="btn btn-secondary" href="#/support">${icon('help')} Report a problem</a>
+              <a class="btn btn-secondary" href="${pageHref('support')}">${icon('help')} Report a problem</a>
             </div>
           </div>
         </div>
@@ -398,7 +399,7 @@ function renderStaff(container, ctx, data) {
         iconName: 'clipboard',
         title: 'No requests yet',
         message: 'When you propose a change to the collection it will appear here with its approval status.',
-        action: can(user, 'books.manage') ? '<a class="btn btn-primary btn-sm mt-1" href="#/books/new">Propose a book</a>' : ''
+        action: can(user, 'books.manage') ? '<a class="btn btn-primary btn-sm mt-1" href="' + pageHref('books.new') + '">Propose a book</a>' : ''
       });
       return;
     }
@@ -409,7 +410,7 @@ function renderStaff(container, ctx, data) {
           <td><span class="row-title">${esc(truncate(request.targetLabel, 34))}</span><span class="row-sub">${esc(requestMeta(request.type).label)}</span></td>
           <td>${badge(statusMeta(request.status).label, statusMeta(request.status).tone)}</td>
           <td class="small nowrap">${esc(relativeTime(request.createdAt))}</td>
-          <td class="actions"><a class="btn btn-ghost btn-sm" href="#/approvals?request=${esc(request.id)}">Open</a></td>
+          <td class="actions"><a class="btn btn-ghost btn-sm" href="${pageHref('approvals', { request: request.id })}">Open</a></td>
         </tr>`).join('')}</tbody>
     </table></div>`;
   }).catch(() => {

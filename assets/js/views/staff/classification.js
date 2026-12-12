@@ -16,6 +16,7 @@ import { distribution } from '../../domain/reports.js';
 import { ACADEMIC_LEVELS, READING_PURPOSES, DEFAULT_CATEGORIES } from '../../services/books.js';
 import { submitChange, requestMeta } from '../../services/approvals.js';
 import { listShelves } from '../../services/shelves.js';
+import { pageHref } from '../../portal/links.js';
 
 export const title = 'Book Classification';
 export const permission = 'classification.view';
@@ -52,7 +53,7 @@ export async function render(container, ctx) {
       </div>
       <div class="actions">
         ${can(user, 'books.manage') ? `<button type="button" class="btn btn-primary" id="bulk-classify">${icon('filter')} Classify titles</button>` : ''}
-        <a class="btn btn-secondary" href="#/books">${icon('books')} Catalogue</a>
+        <a class="btn btn-secondary" href="${pageHref('books')}">${icon('books')} Catalogue</a>
       </div>
     </div>
 

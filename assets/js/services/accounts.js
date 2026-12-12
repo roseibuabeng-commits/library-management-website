@@ -131,7 +131,7 @@ export async function createStaffAccount(input, actor) {
   await notify({
     userUid: uidValue, type: 'account', title: 'Welcome to TSS Library',
     message: `Your ${ROLE_LABELS[role]} account is ready. Use ${loginEmail} to sign in to the staff portal.`,
-    link: '/staff/#/dashboard'
+    link: '/staff/dashboard.html'
   });
   return staffDoc;
 }
@@ -292,7 +292,7 @@ export async function createStudentAccount(input, actor) {
   await notify({
     userUid: uidValue, type: 'account', title: 'Your library account is ready',
     message: `Welcome to TSS Library. Sign in with ${email || studentId} to browse the catalogue and reserve books.`,
-    link: '/student/#/dashboard'
+    link: '/student/dashboard.html'
   });
   return { student: studentDoc, loginEmail, password: input.password };
 }
@@ -359,7 +359,7 @@ export async function setStudentActive(studentUid, active, actor) {
     message: active
       ? 'Your library account has been reactivated. You can borrow and reserve books again.'
       : 'Your library account has been deactivated. Please speak to the library office.',
-    link: '/student/#/dashboard'
+    link: '/student/dashboard.html'
   });
 }
 

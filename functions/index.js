@@ -545,7 +545,7 @@ exports.createReservation = onCall(async (request) => {
   const position = queueBefore + 1;
   await notifyStudent(studentUid, 'Reservation placed',
     `You reserved “${book.title}”. You are number ${position} in the queue.`,
-    '/student/#/reservations');
+    '/student/reservations.html');
   await bumpStudentCounter(studentUid, 'activeReservations', 1);
   await writeActivity({
     action: 'reservation.create', actorUid: request.auth.uid,
@@ -578,7 +578,7 @@ exports.createReservation = onCall(async (request) => {
         });
         await notifyStudent(studentUid, 'Your reservation is ready',
           `“${book.title}” is being held for you until ${new Date(expiresAt).toISOString().slice(0, 10)}. Collect it from the library desk.`,
-          '/student/#/reservations');
+          '/student/reservations.html');
       }
     } catch (err) {
       console.error('[tss] auto-hold failed', err);
@@ -638,7 +638,7 @@ exports.cancelReservation = onCall(async (request) => {
   await bumpStudentCounter(reservation.studentUid, 'activeReservations', -1);
   await notifyStudent(reservation.studentUid, 'Reservation cancelled',
     `Your reservation for “${reservation.bookTitle}” was cancelled.${reason ? ` ${reason}` : ''}`,
-    '/student/#/reservations');
+    '/student/reservations.html');
   await writeActivity({
     action: 'reservation.cancel', actorUid: request.auth.uid,
     actorName: staff ? staff.fullName : reservation.studentName,
@@ -671,7 +671,7 @@ exports.cancelReservation = onCall(async (request) => {
       });
       await notifyStudent(next.data().studentUid, 'Your reservation is ready',
         `“${next.data().bookTitle}” is now being held for you until ${new Date(expiresAt).toISOString().slice(0, 10)}.`,
-        '/student/#/reservations');
+        '/student/reservations.html');
     }
   }
 
@@ -821,7 +821,7 @@ exports.appointAdministrator = onCall(async (request) => {
   await Promise.all(reviewers.docs.filter((doc) => doc.id !== actor.uid).map((doc) => db.collection('notifications').add({
     userUid: doc.id, type: 'approval', title: 'Administrator appointment to review',
     message: `${actor.fullName} nominated ${target.fullName} as an administrator.`,
-    link: '/staff/#/staff?tab=appointments', read: false, createdAt: now()
+    link: '/admin/staff-management.html?tab=appointments', read: false, createdAt: now()
   })));
 
   return { applied: false, appointment };
@@ -866,7 +866,7 @@ exports.reviewAdministratorAppointment = onCall(async (request) => {
     message: decision === 'approve'
       ? 'Your appointment was approved. Sign out and back in to see the administrator tools.'
       : `Your appointment was not approved.${comment ? ` ${comment}` : ''}`,
-    link: '/staff/#/dashboard', read: false, createdAt: now()
+    link: '/staff/dashboard.html', read: false, createdAt: now()
   });
 
   await writeActivity({
@@ -1074,7 +1074,7 @@ exports.submitChangeRequest = onCall(async (request) => {
   await Promise.all(reviewers.docs.filter((item) => item.id !== staff.uid).map((item) => db.collection('notifications').add({
     userUid: item.id, type: 'approval', title: 'Change request awaiting review',
     message: `${staff.fullName} submitted “${targetLabel}” for approval.`,
-    link: '/staff/#/approvals', read: false, createdAt: now()
+    link: '/staff/my-requests.html', read: false, createdAt: now()
   })));
 
   await writeActivity({
@@ -1137,7 +1137,7 @@ exports.reviewChangeRequest = onCall(async (request) => {
     await db.collection('notifications').add({
       userUid: requestDoc.requestedByUid, type: 'approval', title: 'More information needed',
       message: `${reviewer.fullName} asked for more information about “${requestDoc.targetLabel}”. ${comment}`,
-      link: '/staff/#/approvals', read: false, createdAt: now()
+      link: '/staff/my-requests.html', read: false, createdAt: now()
     });
     await writeActivity({
       action: 'request.info', actorUid: reviewer.uid, actorName: reviewer.fullName,
@@ -1155,7 +1155,7 @@ exports.reviewChangeRequest = onCall(async (request) => {
     await db.collection('notifications').add({
       userUid: requestDoc.requestedByUid, type: 'approval', title: 'Change request rejected',
       message: `“${requestDoc.targetLabel}” was rejected. ${comment}`,
-      link: '/staff/#/approvals', read: false, createdAt: now()
+      link: '/staff/my-requests.html', read: false, createdAt: now()
     });
     await writeActivity({
       action: 'request.reject', actorUid: reviewer.uid, actorName: reviewer.fullName,
@@ -1187,7 +1187,7 @@ exports.reviewChangeRequest = onCall(async (request) => {
   await db.collection('notifications').add({
     userUid: requestDoc.requestedByUid, type: 'approval', title: 'Change request approved',
     message: `“${requestDoc.targetLabel}” was approved and applied.${comment ? ` ${comment}` : ''}`,
-    link: '/staff/#/dashboard', read: false, createdAt: now()
+    link: '/staff/dashboard.html', read: false, createdAt: now()
   });
   await writeActivity({
     action: 'request.approve', actorUid: reviewer.uid, actorName: reviewer.fullName,
@@ -1201,6 +1201,11 @@ exports.reviewChangeRequest = onCall(async (request) => {
 /* ============================================================================
  *  SUPPORT TICKETS
  * ==========================================================================*/
+
+const CONTACT_TOPICS = [
+  'General enquiry', 'Library membership', 'Borrowing or returns', 'Reservations',
+  'Digital library', 'Report a website problem', 'Other'
+];
 
 const TICKET_CATEGORIES = [
   'Login problems',
@@ -1290,7 +1295,7 @@ exports.createSupportTicket = onCall(async (request) => {
   await Promise.all(Array.from(recipients).map((id) => db.collection('notifications').add({
     userUid: id, type: 'support', title: `New support ticket ${ticketNumber}`,
     message: `${reporter.name} · ${category} · ${title}`,
-    link: '/staff/#/support', read: false, createdAt: now()
+    link: '/staff/support.html', read: false, createdAt: now()
   })));
 
   return ticket;
@@ -1355,7 +1360,7 @@ exports.updateSupportTicket = onCall(async (request) => {
   if (recipient && message) {
     await db.collection('notifications').add({
       userUid: recipient, type: 'support', title: `Update on ticket ${ticket.ticketNumber}`,
-      message: message.slice(0, 240), link: staff ? '/student/#/support' : '/staff/#/support',
+      message: message.slice(0, 240), link: staff ? '/student/support.html' : '/staff/support.html',
       read: false, createdAt: now()
     });
   }
@@ -1363,7 +1368,7 @@ exports.updateSupportTicket = onCall(async (request) => {
     await db.collection('notifications').add({
       userUid: ticket.reporterUid, type: 'support', title: `Ticket ${ticket.ticketNumber} is now ${status}`,
       message: message || `Your ticket status changed to ${status}.`,
-      link: '/student/#/support', read: false, createdAt: now()
+      link: '/student/support.html', read: false, createdAt: now()
     });
   }
 
@@ -1375,4 +1380,63 @@ exports.updateSupportTicket = onCall(async (request) => {
 
   const updated = await ref.get();
   return { id: updated.id, ...updated.data() };
+});
+
+/* ============================================================================
+ *  PUBLIC WEBSITE MESSAGES
+ * ==========================================================================*/
+
+/**
+ * sendContactMessage — public callable, no sign-in required.
+ *
+ * The public contact form must work for people without a library account, so
+ * this callable is deliberately unauthenticated. It writes only a validated
+ * contactMessages document (never anything else), rate-limits by email address
+ * and records the source. Clients cannot write contactMessages directly.
+ */
+exports.sendContactMessage = onCall({ cors: true }, async (request) => {
+  const data = request.data || {};
+  const name = String(data.name || '').trim();
+  const email = String(data.email || '').trim();
+  const phone = String(data.phone || '').trim();
+  const topic = String(data.topic || '').trim();
+  const message = String(data.message || '').trim();
+
+  if (name.length < 2 || name.length > 120) throw new HttpsError('invalid-argument', 'Enter your name.');
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 200) throw new HttpsError('invalid-argument', 'Enter a valid email address.');
+  if (phone && !/^[+0-9 ()-]{7,20}$/.test(phone)) throw new HttpsError('invalid-argument', 'Enter a valid phone number.');
+  if (message.length < 20) throw new HttpsError('invalid-argument', 'Write at least 20 characters so the library can help.');
+  if (message.length > 4000) throw new HttpsError('invalid-argument', 'Keep the message under 4,000 characters.');
+  if (!CONTACT_TOPICS.includes(topic)) throw new HttpsError('invalid-argument', 'Choose a topic.');
+
+  // Simple abuse guard: three messages per address per hour.
+  const hourAgo = new Date(Date.now() - 60 * 60 * 1000);
+  const recent = await db.collection('contactMessages')
+    .where('email', '==', email)
+    .where('createdAt', '>', hourAgo)
+    .get();
+  if (recent.size >= 3) {
+    throw new HttpsError('resource-exhausted', 'You have sent several messages in the last hour. Please wait before sending another.');
+  }
+
+  const ref = db.collection('contactMessages').doc();
+  const record = {
+    id: ref.id, name, email, phone: phone || '', topic, message,
+    status: 'new', createdAt: now(), source: 'contact-form'
+  };
+  await ref.set(record);
+
+  const recipients = new Set();
+  for (const role of ['super_admin', 'librarian']) {
+    const snap = await db.collection('staff').where('role', '==', role).get();
+    snap.docs.forEach((doc) => recipients.add(doc.id));
+  }
+  await Promise.all(Array.from(recipients).map((uid) => db.collection('notifications').add({
+    userUid: uid, type: 'support',
+    title: 'New website message',
+    message: `${name} · ${topic}`,
+    link: '/admin/support-tickets.html', read: false, createdAt: now()
+  })));
+
+  return { id: ref.id, status: 'new' };
 });

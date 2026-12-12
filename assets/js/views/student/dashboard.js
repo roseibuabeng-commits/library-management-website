@@ -12,6 +12,7 @@ import {
   daysBetween, escapeHtml as esc, formatDate, greeting, num, relativeTime, truncate
 } from '../../core/util.js';
 import { listNotifications, notificationMeta } from '../../services/notifications.js';
+import { pageHref } from '../../portal/links.js';
 
 export const title = 'My Dashboard';
 export const permission = 'loans.viewOwn';
@@ -55,7 +56,7 @@ export async function render(container, ctx) {
         <p>${esc(student.studentId)} · ${esc(student.class)} · ${esc(new Date().toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }))}</p>
       </div>
       <div class="actions">
-        <a class="btn btn-primary" href="#/catalogue">${icon('search')} Browse catalogue</a>
+        <a class="btn btn-primary" href="${pageHref('catalogue')}">${icon('search')} Browse catalogue</a>
       </div>
     </div>
 
@@ -83,7 +84,7 @@ export async function render(container, ctx) {
         <div class="card">
           <div class="card-header">
             <div><h2>My current loans</h2><div class="small muted">Return or renew at the circulation desk.</div></div>
-            <a href="#/loans" class="small strong">All borrowing</a>
+            <a href="${pageHref('loans')}" class="small strong">All borrowing</a>
           </div>
           <div class="card-body tight">
             ${activeLoans.length ? `
@@ -107,7 +108,7 @@ export async function render(container, ctx) {
                 iconName: 'books',
                 title: 'You have no books on loan',
                 message: 'Browse the catalogue and reserve a title, then collect it from the library desk.',
-                action: '<a class="btn btn-primary" href="#/catalogue">Browse the catalogue</a>'
+                action: '<a class="btn btn-primary" href="' + pageHref('catalogue') + '">Browse the catalogue</a>'
               })}
           </div>
         </div>
@@ -115,7 +116,7 @@ export async function render(container, ctx) {
         <div class="card">
           <div class="card-header">
             <div><h2>Recommended for you</h2><div class="small muted">Based on your interests and what TSS students are reading.</div></div>
-            <a href="#/profile" class="small strong">Edit interests</a>
+            <a href="${pageHref('profile')}" class="small strong">Edit interests</a>
           </div>
           <div class="card-body">
             ${recommendations.length ? `
@@ -133,7 +134,7 @@ export async function render(container, ctx) {
                 iconName: 'sparkles',
                 title: 'Add your reading interests',
                 message: 'Tell the library what you enjoy and recommendations will appear here.',
-                action: '<a class="btn btn-primary" href="#/profile">Choose interests</a>'
+                action: '<a class="btn btn-primary" href="' + pageHref('profile') + '">Choose interests</a>'
               })}
           </div>
         </div>
@@ -141,7 +142,7 @@ export async function render(container, ctx) {
 
       <div class="stack">
         <div class="card">
-          <div class="card-header"><h2>My reservations</h2><a href="#/reservations" class="small">Manage</a></div>
+          <div class="card-header"><h2>My reservations</h2><a href="${pageHref('reservations')}" class="small">Manage</a></div>
           <div class="card-body">
             ${activeReservations.length ? activeReservations.slice(0, 4).map((r) => {
               const book = bookMap.get(r.bookId);
@@ -159,7 +160,7 @@ export async function render(container, ctx) {
         </div>
 
         <div class="card">
-          <div class="card-header"><h2>Latest notices</h2><a href="#/notifications" class="small">All</a></div>
+          <div class="card-header"><h2>Latest notices</h2><a href="${pageHref('notifications')}" class="small">All</a></div>
           <div class="card-body">
             ${notifications.length ? notifications.map((n) => {
               const meta = notificationMeta(n.type);
@@ -184,7 +185,7 @@ export async function render(container, ctx) {
               </div>
               ${icon('fileText')}
             </div>
-            <a class="btn btn-teal btn-block" href="#/digital">${icon('bookOpen')} Open digital library</a>
+            <a class="btn btn-teal btn-block" href="${pageHref('digital')}">${icon('bookOpen')} Open digital library</a>
           </div>
         </div>
       </div>

@@ -9,7 +9,7 @@ import { demoCredentialsHtml, safeNextPath, setFormBusy, showFormError, wirePass
 import { getSettings } from '../services/settings.js';
 
 const params = new URLSearchParams(window.location.search);
-const next = safeNextPath(params.get('next'), '/student/');
+const next = safeNextPath(params.get('next'), '/student/dashboard.html');
 
 async function boot() {
   await initDb();

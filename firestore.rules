@@ -147,7 +147,9 @@ service cloud.firestore {
     // a change request, so direct client writes are closed to them even when an
     // individual permission was granted in the UI.
     match /books/{bookId} {
-      allow read: if signedIn();
+      // The public homepage shows the catalogue (titles, authors, stock
+      // counters). Copy-level records, loans and student data stay private.
+      allow read: if true;
       allow create, delete: if isSuperAdmin();
       // Anyone at the desk may adjust availability counters (issue/return);
       // bibliographic fields stay closed.
@@ -215,8 +217,18 @@ service cloud.firestore {
 
     /* ------------------------------------------------------------ settings */
     match /settings/{settingId} {
-      allow read: if signedIn();
+      // Public settings carry school-approved contact details, opening hours
+      // and the public announcement. Credentials are never stored here.
+      allow read: if true;
       allow write: if isSuperAdmin();
+    }
+
+    /* ---------------------------------------------------- contact messages */
+    // The public contact form writes through the sendContactMessage Cloud
+    // Function; direct client writes are refused. Support staff read them.
+    match /contactMessages/{messageId} {
+      allow read: if isSupportTeam();
+      allow create, update, delete: if false;
     }
 
     /* ----------------------------------------------------- change requests */

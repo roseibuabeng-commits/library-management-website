@@ -7,6 +7,7 @@ import { escapeHtml as esc } from '../../core/util.js';
 import { getSettings } from '../../services/settings.js';
 import { listTickets, ticketCounts } from '../../services/support.js';
 import { ticketFormHtml, wireTicketForm, ticketsTable, openTicketDetail, TICKET_STATUSES } from '../../portal/support.js';
+import { pageHref } from '../../portal/links.js';
 
 export const title = 'Help & Support';
 export const permission = 'support.create';
@@ -24,7 +25,7 @@ export async function render(container, ctx) {
         <p>Report a problem with the library or your account. You will get a ticket number and can follow every reply here.</p>
       </div>
       <div class="actions">
-        <a class="btn btn-secondary" href="#/dashboard">${icon('dashboard')} Back to dashboard</a>
+        <a class="btn btn-secondary" href="${pageHref('dashboard')}">${icon('dashboard')} Back to dashboard</a>
       </div>
     </div>
 

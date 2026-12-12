@@ -9,6 +9,7 @@ import { queuePosition } from '../../domain/reservations.js';
 import { escapeHtml as esc, formatDate, formatNumber, relativeTime, truncate } from '../../core/util.js';
 import { cancelReservation } from '../../services/reservations.js';
 import { getSettings, policyFromSettings } from '../../services/settings.js';
+import { pageHref } from '../../portal/links.js';
 
 export const title = 'My Reservations';
 export const permission = 'reservations.create';
@@ -34,7 +35,7 @@ export async function render(container, ctx) {
         <h1>My reservations</h1>
         <p>${active.length} active of ${policy.reservationLimit} allowed · holds last ${policy.reservationHoldDays} days.</p>
       </div>
-      <div class="actions"><a class="btn btn-primary" href="#/catalogue">${icon('search')} Reserve another book</a></div>
+      <div class="actions"><a class="btn btn-primary" href="${pageHref('catalogue')}">${icon('search')} Reserve another book</a></div>
     </div>
 
     ${active.some((r) => r.status === 'ready') ? `
@@ -82,7 +83,7 @@ export async function render(container, ctx) {
         iconName: 'bookmark',
         title: 'No active reservations',
         message: 'Reserve a title from the catalogue. If every copy is on loan you will join the waiting queue.',
-        action: '<a class="btn btn-primary" href="#/catalogue">Browse the catalogue</a>'
+        action: '<a class="btn btn-primary" href="' + pageHref('catalogue') + '">Browse the catalogue</a>'
       })}</div></div>`}
     </div>
 

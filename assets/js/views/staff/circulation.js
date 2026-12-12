@@ -20,6 +20,7 @@ import {
   issueLoan, returnLoan, renewLoan, listLoans, splitLoans, sendDueReminders, lookupCopyForCirculation
 } from '../../services/loans.js';
 import { listBooks } from '../../services/books.js';
+import { pageHref } from '../../portal/links.js';
 
 export const title = 'Borrowing & Returns';
 export const permission = 'circulation.issue';
@@ -395,7 +396,7 @@ export async function render(container, ctx) {
           <input class="input" id="return-note" maxlength="140" placeholder="e.g. Cover torn at the spine">
         </div>
         <button type="button" class="btn btn-primary btn-block" id="return-confirm">${icon('check')} Confirm return</button>
-        ${student ? `<a class="btn btn-ghost btn-block mt-1" href="#/students?student=${esc(student.id)}">View student record</a>` : ''}
+        ${student ? `<a class="btn btn-ghost btn-block mt-1" href="${pageHref('students', { student: student.id })}">View student record</a>` : ''}
       `;
       panel.querySelector('#return-confirm').addEventListener('click', async (e) => {
         const btn = e.currentTarget;

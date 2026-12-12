@@ -162,7 +162,7 @@ async function notifySupportTeam(ticket) {
     type: 'announcement',
     title: `Support ticket ${ticket.ticketNumber}`,
     message: `${ticket.reporterName} reported: ${ticket.title}`,
-    link: '/staff/#/support'
+    link: '/staff/support.html'
   })));
   return team.length;
 }
@@ -244,7 +244,7 @@ export async function updateTicketStatus(id, status, actor, note = '') {
     type: 'announcement',
     title: `Ticket ${ticket.ticketNumber} is now ${statusMeta(status).label.toLowerCase()}`,
     message: String(note || '').trim() || `Your support ticket “${ticket.title}” was updated.`,
-    link: `/student/#/support?ticket=${id}`
+    link: `/student/support.html?ticket=${id}`
   });
   await logActivity({
     actor, action: 'support.update', entityType: 'supportTicket', entityId: id,
@@ -282,7 +282,7 @@ export async function addTicketResponse(id, message, actor) {
       type: 'announcement',
       title: `New reply on ticket ${ticket.ticketNumber}`,
       message: text.slice(0, 240),
-      link: ticket.reporterUid === notifyUid ? `/student/#/support?ticket=${id}` : '/staff/#/support'
+      link: ticket.reporterUid === notifyUid ? `/student/support.html?ticket=${id}` : '/staff/support.html'
     });
   }
   return repo.get('supportTickets', id);

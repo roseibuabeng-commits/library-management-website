@@ -468,46 +468,46 @@ export function buildSeedData(nowMs = Date.now()) {
     {
       id: 'ntf_0001', userUid: ama.id, type: 'overdue', title: 'Book overdue',
       message: '“Core Mathematics for Senior High Schools” was due on ' + new Date(due(-4, nowMs)).toDateString() + '. Please return it to the library.',
-      read: false, createdAt: day(4, nowMs), link: '/student/#/loans'
+      read: false, createdAt: day(4, nowMs), link: '/student/my-borrowings.html'
     },
     {
       id: 'ntf_0002', userUid: ama.id, type: 'borrow', title: 'Borrowing confirmed',
-      message: 'You borrowed “Homegoing”. It is due in 12 days.', read: false, createdAt: day(2, nowMs), link: '/student/#/loans'
+      message: 'You borrowed “Homegoing”. It is due in 12 days.', read: false, createdAt: day(2, nowMs), link: '/student/my-borrowings.html'
     },
     {
       id: 'ntf_0003', userUid: ama.id, type: 'reservation', title: 'Reservation placed',
-      message: 'You joined the queue for “Homegoing”. You are number 1 in line.', read: true, createdAt: day(2, nowMs), link: '/student/#/reservations'
+      message: 'You joined the queue for “Homegoing”. You are number 1 in line.', read: true, createdAt: day(2, nowMs), link: '/student/reservations.html'
     },
     {
       id: 'ntf_0004', userUid: esi.id, type: 'ready', title: 'Book ready for collection',
       message: '“Purple Hibiscus” is waiting for you at the circulation desk until ' + new Date(due(2, nowMs)).toDateString() + '.',
-      read: false, createdAt: day(1, nowMs), link: '/student/#/reservations'
+      read: false, createdAt: day(1, nowMs), link: '/student/reservations.html'
     },
     {
       id: 'ntf_0005', userUid: esi.id, type: 'due', title: 'Return reminder',
-      message: '“Biology for Senior High Schools” is overdue. Please return it as soon as possible.', read: false, createdAt: day(2, nowMs), link: '/student/#/loans'
+      message: '“Biology for Senior High Schools” is overdue. Please return it as soon as possible.', read: false, createdAt: day(2, nowMs), link: '/student/my-borrowings.html'
     },
     {
       id: 'ntf_0006', userUid: adjoa.id, type: 'reservation', title: 'Reservation placed',
-      message: 'You joined the queue for “Homegoing”. You are number 2 in line.', read: true, createdAt: day(1, nowMs), link: '/student/#/reservations'
+      message: 'You joined the queue for “Homegoing”. You are number 2 in line.', read: true, createdAt: day(1, nowMs), link: '/student/reservations.html'
     },
     {
       id: 'ntf_0007', userUid: kofi.id, type: 'reservation', title: 'Reservation placed',
-      message: 'You joined the queue for “Core Mathematics for Senior High Schools”.', read: true, createdAt: day(1, nowMs), link: '/student/#/reservations'
+      message: 'You joined the queue for “Core Mathematics for Senior High Schools”.', read: true, createdAt: day(1, nowMs), link: '/student/reservations.html'
     },
     {
       id: 'ntf_0008', userUid: 'all_students', type: 'announcement', title: 'New digital resources available',
       message: 'Three new approved study guides have been added to the digital library. Open the Digital Library tab to read them.',
-      read: false, createdAt: day(3, nowMs), link: '/student/#/digital'
+      read: false, createdAt: day(3, nowMs), link: '/student/digital-library.html'
     },
     {
       id: 'ntf_0009', userUid: 'all_staff', type: 'announcement', title: 'Stock-taking on the last Friday of the month',
-      message: 'Please ensure all returned copies are shelved before 2:00 pm for the monthly stock check.', read: false, createdAt: day(2, nowMs), link: '/staff/#/dashboard'
+      message: 'Please ensure all returned copies are shelved before 2:00 pm for the monthly stock check.', read: false, createdAt: day(2, nowMs), link: '/staff/dashboard.html'
     },
     {
       id: 'ntf_0010', userUid: 'stf_kwame', type: 'overdue', title: '4 overdue loans need follow-up',
       message: 'Four books are past their due date. Review the overdue list and contact the borrowers.',
-      read: false, createdAt: day(1, nowMs), link: '/staff/#/circulation'
+      read: false, createdAt: day(1, nowMs), link: '/staff/borrowing.html'
     }
   ];
 
@@ -602,6 +602,8 @@ export function buildSeedData(nowMs = Date.now()) {
       bookArchive: true, classification: true, digital: true, settings: true
     },
     approvalNotifyReviewers: true,
+    publicStatistics: true,
+    publicAnnouncement: 'Library open Monday to Friday 8:00 am – 5:00 pm and Saturday 9:00 am – 1:00 pm. Borrowing is free for every registered student.',
     updatedAt: day(30, nowMs),
     updatedBy: 'stf_akosua'
   }];

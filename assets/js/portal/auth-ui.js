@@ -47,9 +47,12 @@ export function wirePasswordToggles(root) {
 /** Demo credentials panel, rendered only while the app runs without Firebase. */
 export function demoCredentialsHtml(portal) {
   if (!isDemoMode) return '';
-  const rows = portal === 'staff'
-    ? DEMO_CREDENTIALS.filter((c) => c.role !== 'Student')
-    : DEMO_CREDENTIALS.filter((c) => c.role === 'Student');
+  const rows = portal === 'student'
+    ? DEMO_CREDENTIALS.filter((c) => c.role === 'Student')
+    : portal === 'admin'
+      // Only an administrator can pass the administrator sign-in check.
+      ? DEMO_CREDENTIALS.filter((c) => c.role === 'Super Admin')
+      : DEMO_CREDENTIALS.filter((c) => c.role !== 'Student');
   if (!rows.length) return '';
   return `
     <div class="demo-note">
@@ -67,6 +70,7 @@ export function demoCredentialsHtml(portal) {
 
 /** Fill the fields from a demo credential button. */
 export function wireDemoFill(root, portal) {
+  void portal;
   root.querySelectorAll('[data-demo-fill]').forEach((btn) => {
     btn.addEventListener('click', () => {
       const cred = DEMO_CREDENTIALS.find((c) => c.login === btn.dataset.demoFill);

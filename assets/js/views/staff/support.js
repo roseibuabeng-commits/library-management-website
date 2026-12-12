@@ -4,9 +4,10 @@
  */
 import { icon } from '../../core/icons.js';
 import { emptyState, openModal, toast } from '../../core/ui.js';
-import { escapeHtml as esc, debounce } from '../../core/util.js';
+import { escapeHtml as esc, debounce, formatDateTime } from '../../core/util.js';
 import { can } from '../../core/permissions.js';
 import { listTickets, ticketCounts, TICKET_CATEGORIES, TICKET_STATUSES } from '../../services/support.js';
+import { listContactMessages, markContactMessageRead } from '../../services/contact.js';
 import {
   ticketFormHtml, wireTicketForm, ticketsTable, openTicketDetail
 } from '../../portal/support.js';
@@ -39,6 +40,7 @@ export async function render(container, ctx) {
         <div class="tabs" style="border:0;margin:-.4rem 0" id="support-tabs">
           <button type="button" class="tab ${state.view === 'mine' ? 'is-active' : ''}" data-view="mine">My tickets</button>
           ${manage ? `<button type="button" class="tab ${state.view === 'all' ? 'is-active' : ''}" data-view="all">All tickets</button>` : ''}
+          ${manage ? `<button type="button" class="tab" data-view="website">Website messages</button>` : ''}
         </div>
         <div class="row" style="gap:.4rem">
           <div class="search-input" style="min-width:220px">${icon('search')}
@@ -62,7 +64,54 @@ export async function render(container, ctx) {
   const listHost = container.querySelector('#ticket-list');
   const statsHost = container.querySelector('#ticket-stats');
 
+  async function refreshWebsite() {
+    listHost.innerHTML = '<p class="small muted">Loading messages…</p>';
+    let rows = [];
+    try {
+      rows = await listContactMessages();
+    } catch (err) {
+      listHost.innerHTML = `<div class="alert alert-error">${icon('alert')}<div>${esc(err.message || 'Website messages could not be loaded.')}</div></div>`;
+      return;
+    }
+    if (!rows.length) {
+      listHost.innerHTML = emptyState({
+        iconName: 'mail',
+        title: 'No website messages',
+        message: 'Messages sent from the public contact form appear here. Only the support team can read them.'
+      });
+      return;
+    }
+    listHost.innerHTML = `<p class="small muted mb-2">${rows.length} message${rows.length === 1 ? '' : 's'} from the public contact form. These people have no library account, so reply by email.</p>
+      <div class="table-wrap"><table class="table">
+        <thead><tr><th>Received</th><th>From</th><th>Topic</th><th>Message</th><th>Status</th><th></th></tr></thead>
+        <tbody>${rows.map((msg) => `<tr>
+          <td class="small nowrap">${esc(formatDateTime(msg.createdAt))}</td>
+          <td><span class="row-title">${esc(msg.name)}</span><span class="row-sub"><a href="mailto:${esc(msg.email)}">${esc(msg.email)}</a>${msg.phone ? ` · ${esc(msg.phone)}` : ''}</span></td>
+          <td class="small">${esc(msg.topic)}</td>
+          <td class="small" style="max-width:380px;white-space:pre-wrap">${esc(msg.message)}</td>
+          <td><span class="badge ${msg.status === 'read' ? 'badge-green' : 'badge-amber'}">${msg.status === 'read' ? 'Read' : 'New'}</span></td>
+          <td class="actions">${msg.status === 'read' ? '' : `<button type="button" class="btn btn-secondary btn-sm" data-mark-read="${esc(msg.id)}">Mark read</button>`}</td>
+        </tr>`).join('')}</tbody></table></div>`;
+    listHost.querySelectorAll('[data-mark-read]').forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        btn.disabled = true;
+        try {
+          await markContactMessageRead(btn.dataset.markRead);
+          toast('Message marked as read.', 'success');
+          await refreshWebsite();
+        } catch (err) {
+          btn.disabled = false;
+          toast(err.message || 'Could not update the message.', 'error');
+        }
+      });
+    });
+  }
+
   async function refresh() {
+    if (state.view === 'website') {
+      await refreshWebsite();
+      return;
+    }
     const rows = await listTickets({
       mineUid: state.view === 'mine' ? user.uid : '',
       status: state.status,

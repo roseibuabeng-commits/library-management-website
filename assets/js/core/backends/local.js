@@ -10,8 +10,9 @@ import { idb } from '../idb.js';
 import { uid, now } from '../util.js';
 
 const COLLECTIONS = [
-  'staff', 'students', 'books', 'bookCopies', 'shelves', 'loans', 'reservations',
-  'notifications', 'digitalResources', 'activityLogs', 'settings'
+  'staff', 'students', 'studentIds', 'books', 'bookCopies', 'shelves', 'loans', 'reservations',
+  'notifications', 'digitalResources', 'activityLogs', 'changeRequests', 'adminAppointments',
+  'supportTickets', 'contactMessages', 'settings'
 ];
 
 function matchesOp(docValue, op, value) {

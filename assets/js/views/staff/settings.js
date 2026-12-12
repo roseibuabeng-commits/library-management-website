@@ -10,7 +10,7 @@ import { auth } from '../../core/auth.js';
 import { isDemoMode, resetDemoData, exportSnapshot, repo } from '../../core/db.js';
 import { toast, validateForm, setButtonLoading, confirmDialog, badge, openModal } from '../../core/ui.js';
 import { escapeHtml as esc, downloadBlob, formatDateTime, num, formatNumber } from '../../core/util.js';
-import { can, PERMISSION_KEYS, PERMISSION_CATALOG, ROLE_LABELS } from '../../core/permissions.js';
+import { can, isAdministrator, PERMISSION_KEYS, PERMISSION_CATALOG, ROLE_LABELS } from '../../core/permissions.js';
 import { getSettings, saveSettings, policyFromSettings, DEFAULT_SETTINGS } from '../../services/settings.js';
 import { submitChange } from '../../services/approvals.js';
 import { listTickets, ticketCounts } from '../../services/support.js';
@@ -18,6 +18,7 @@ import { requestBrowserNotifications, browserNotificationPermission } from '../.
 import { listAppointments } from '../../services/admin.js';
 import { ticketFormHtml, wireTicketForm, ticketsTable, openTicketDetail } from '../../portal/support.js';
 import { hasFirebaseConfig } from '../../firebase-config.js';
+import { pageHref } from '../../portal/links.js';
 
 export const title = 'System Settings';
 export const permission = 'settings.view';
@@ -129,6 +130,15 @@ export async function render(container, ctx) {
             <span class="hint">Contact details appear on the public site footer and printed reports.</span>
             <button type="submit" class="btn btn-primary" ${canManage ? '' : 'disabled'}>${icon('save')} ${canManage ? 'Save school information' : 'Administrator only'}</button>
           </div>
+          <div class="divider"></div>
+          <h3 class="small" style="font-weight:700;margin:0 0 .5rem">Public homepage</h3>
+          <p class="hint" style="margin:0 0 .75rem">These appear on the open website (no sign-in). Do not put personal data here.</p>
+          <label class="checkbox"><input type="checkbox" name="publicStatistics" ${settings.publicStatistics !== false ? 'checked' : ''} ${canManage ? '' : 'disabled'}> <span>Publish live catalogue counters (titles, copies, copies on shelf, subjects)</span></label>
+          <div class="field mt-1">
+            <label for="set-publicAnnouncement">Public announcement</label>
+            <textarea class="textarea" id="set-publicAnnouncement" name="publicAnnouncement" rows="3" ${canManage ? '' : 'disabled'} placeholder="Opening-hours notice, holiday closure, exam-week arrangements…">${esc(settings.publicAnnouncement || '')}</textarea>
+            <span class="hint">Shown as a notice on the homepage. Leave blank to hide the notice.</span>
+          </div>
         </div>
       </form>
 
@@ -158,7 +168,9 @@ export async function render(container, ctx) {
           phone: values.phone,
           email: values.email,
           academicYear: values.academicYear,
-          weeklyOpeningHours: values.weeklyOpeningHours
+          weeklyOpeningHours: values.weeklyOpeningHours,
+          publicStatistics: form.elements.publicStatistics.checked,
+          publicAnnouncement: (values.publicAnnouncement || '').trim()
         }, 'School information saved.');
       } catch (err) {
         toast(err.message, 'error');
@@ -409,7 +421,7 @@ export async function render(container, ctx) {
         </div>
 
         <div class="card">
-          <div class="card-header"><h2>Staff &amp; administrator accounts</h2><a class="link" href="#/staff">Open staff management</a></div>
+          <div class="card-header"><h2>Staff &amp; administrator accounts</h2>${isAdministrator(user) ? `<a class="link" href="${pageHref('staff')}">Open staff management</a>` : ''}</div>
           <div class="card-body">
             <dl class="detail-list compact">
               <dt>Who can create staff</dt><dd>Administrators only</dd>
@@ -418,7 +430,7 @@ export async function render(container, ctx) {
               <dt>Administrator appointments</dt><dd>Nominated by an administrator and approved by a different administrator.</dd>
               <dt>Last administrator</dt><dd>Cannot be demoted, suspended or deleted.</dd>
             </dl>
-            <a class="btn btn-secondary btn-sm mt-2" href="#/staff?tab=accounts">${icon('shield')} Manage staff &amp; permissions</a>
+            ${isAdministrator(user) ? `<a class="btn btn-secondary btn-sm mt-2" href="${pageHref('staff', { tab: 'accounts' })}">${icon('shield')} Manage staff &amp; permissions</a>` : ''}
           </div>
         </div>
 
@@ -532,7 +544,7 @@ export async function render(container, ctx) {
           <div class="card-header"><h2>Staff permissions</h2></div>
           <div class="card-body">
             <p class="small muted">Individual permissions are set per staff member in Staff Management. ${PERMISSION_KEYS.length} permissions are available, grouped as books, circulation, people, digital, insight and governance.</p>
-            <a class="btn btn-secondary btn-sm" href="#/staff">${icon('key')} Configure staff permissions</a>
+            ${isAdministrator(user) ? `<a class="btn btn-secondary btn-sm" href="${pageHref('permissions')}">${icon('key')} Configure staff permissions</a>` : ''}
           </div>
         </div>
         <div class="card">
@@ -544,7 +556,7 @@ export async function render(container, ctx) {
               <dt>Effect</dt><dd>Full administrator access, recorded with approver and timestamp.</dd>
               <dt>Protection</dt><dd>The final active administrator cannot be demoted, suspended or deleted.</dd>
             </dl>
-            <a class="btn btn-secondary btn-sm mt-1" href="#/staff?tab=appointments">${icon('shield')} View appointments</a>
+            ${isAdministrator(user) ? `<a class="btn btn-secondary btn-sm mt-1" href="${pageHref('appointments')}">${icon('shield')} View appointments</a>` : ''}
           </div>
         </div>
       </div>`;

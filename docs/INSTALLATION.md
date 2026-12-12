@@ -40,7 +40,7 @@ server.
 ### Tests
 
 ```bash
-npm test               # 74 tests: data layer, features, governance, views
+npm test               # 82 tests: data layer, features, governance, views, pages
 npm run test:views     # DOM smoke tests only
 ```
 

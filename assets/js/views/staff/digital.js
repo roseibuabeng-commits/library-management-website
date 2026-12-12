@@ -15,6 +15,7 @@ import { getSettings, policyFromSettings } from '../../services/settings.js';
 import { isPdf, uploadPdf, deleteStoredFile } from '../../services/storage.js';
 import { runProtectedChange, askChangeReason } from '../../portal/approval.js';
 import { approvalNeeded, submitChange } from '../../services/approvals.js';
+import { pageHref } from '../../portal/links.js';
 
 export const title = 'Digital Library';
 export const permission = 'digital.view';
@@ -186,7 +187,7 @@ export async function render(container, ctx) {
       subtitle: `${resource.category} · ${resource.subject}`,
       size: 'xl',
       body: '<div class="loading-block"><span class="spinner spinner-dark"></span>Preparing document…</div>',
-      footer: `<a class="btn btn-secondary" href="#/digital" data-close>Close</a>`
+      footer: `<a class="btn btn-secondary" href="${pageHref('digital')}" data-close>Close</a>`
     });
     try {
       const url = await openResource(resource, { download });

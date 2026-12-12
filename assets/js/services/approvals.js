@@ -149,7 +149,7 @@ async function notifyReviewers(request) {
     type: 'announcement',
     title: 'New change request awaiting approval',
     message: `${request.requestedByName} submitted “${request.targetLabel}” for review: ${request.reason}`,
-    link: '/staff/#/approvals'
+    link: '/staff/my-requests.html'
   })));
   return reviewers.length;
 }
@@ -335,7 +335,7 @@ export async function approveRequest(id, reviewer, comment = '') {
       type: 'announcement',
       title: 'Change request could not be applied',
       message: `“${request.targetLabel}” was approved but could not be applied: ${err.message}`,
-      link: '/staff/#/approvals'
+      link: '/staff/my-requests.html'
     });
     throw new Error(`The change could not be applied: ${err.message}`);
   }
@@ -354,7 +354,7 @@ export async function approveRequest(id, reviewer, comment = '') {
     type: 'announcement',
     title: 'Your change request was approved',
     message: `“${request.targetLabel}” was approved by ${reviewer.name} and applied to the library records.${comment ? ` Note: ${comment}` : ''}`,
-    link: '/staff/#/approvals'
+    link: '/staff/my-requests.html'
   });
   await logActivity({
     actor: reviewer, action: 'request.approve', entityType: 'changeRequest', entityId: id,
@@ -391,7 +391,7 @@ export async function rejectRequest(id, reviewer, comment, reason = '') {
     type: 'announcement',
     title: 'Your change request was rejected',
     message: `“${request.targetLabel}” was rejected by ${reviewer.name}: ${rejectionReason}`,
-    link: '/staff/#/approvals'
+    link: '/staff/my-requests.html'
   });
   await logActivity({
     actor: reviewer, action: 'request.reject', entityType: 'changeRequest', entityId: id,
@@ -421,7 +421,7 @@ export async function requestMoreInformation(id, reviewer, message) {
     type: 'announcement',
     title: 'More information needed on your request',
     message: `${reviewer.name} needs more detail about “${request.targetLabel}”: ${text}`,
-    link: '/staff/#/approvals'
+    link: '/staff/my-requests.html'
   });
   await logActivity({
     actor: reviewer, action: 'request.info', entityType: 'changeRequest', entityId: id,

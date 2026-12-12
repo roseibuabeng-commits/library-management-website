@@ -119,7 +119,7 @@ export async function createReservation({ bookId, studentUid, actor = null }) {
     type: 'reservation',
     title: 'Reservation placed',
     message: `You reserved “${book.title}”. You are number ${position} in the queue.`,
-    link: '/student/#/reservations'
+    link: '/student/reservations.html'
   });
   await logActivity({
     actor: actor || { uid: studentUid, name: student.fullName, role: 'student' },
@@ -177,7 +177,7 @@ export async function cancelReservation(id, actor, reason = '') {
     type: 'reservation',
     title: 'Reservation cancelled',
     message: `Your reservation for “${reservation.bookTitle}” was cancelled.${reason ? ` ${reason}` : ''}`,
-    link: '/student/#/reservations'
+    link: '/student/reservations.html'
   });
   await logActivity({
     actor, action: 'reservation.cancel', entityType: 'reservation', entityId: id,
@@ -236,7 +236,7 @@ export async function markReady(id, actor) {
     type: 'ready',
     title: 'Book ready for collection',
     message: `“${reservation.bookTitle}” is waiting for you at the circulation desk until ${formatDate(expiresAt)}.`,
-    link: '/student/#/reservations'
+    link: '/student/reservations.html'
   });
   await logActivity({
     actor, action: 'reservation.ready', entityType: 'reservation', entityId: id,
@@ -314,7 +314,7 @@ export async function expireStaleReservations(actor) {
         type: 'reservation',
         title: 'Reservation expired',
         message: `The hold on “${reservation.bookTitle}” expired. Place a new reservation if you still need the book.`,
-        link: '/student/#/reservations'
+        link: '/student/reservations.html'
       });
       await logActivity({
         actor, action: 'reservation.expire', entityType: 'reservation', entityId: reservation.id,

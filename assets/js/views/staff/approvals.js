@@ -9,6 +9,7 @@ import { icon } from '../../core/icons.js';
 import { badge, emptyState, openModal, confirmDialog, toast, paginate, paginationHtml, loadingBlock } from '../../core/ui.js';
 import { escapeHtml as esc, debounce, formatDateTime, relativeTime, truncate } from '../../core/util.js';
 import { can, isAdministrator, ROLE_LABELS } from '../../core/permissions.js';
+import { pageHref } from '../../portal/links.js';
 import {
   listRequests, requestMeta, statusMeta, approveRequest, rejectRequest,
   requestMoreInformation, cancelRequest, diffRows, canReview, requestCounts
@@ -49,8 +50,8 @@ export async function render(container, ctx) {
           : 'Track the changes you have submitted. An administrator must approve them before they take effect.'}</p>
       </div>
       <div class="actions">
-        ${can(user, 'books.manage') ? `<a class="btn btn-secondary" href="#/books/new">${icon('bookPlus')} Propose a book</a>` : ''}
-        ${reviewer ? `<a class="btn btn-secondary" href="#/staff">${icon('shield')} Staff oversight</a>` : ''}
+        ${can(user, 'books.manage') ? `<a class="btn btn-secondary" href="${pageHref('books.new')}">${icon('bookPlus')} Propose a book</a>` : ''}
+        ${isAdministrator(user) ? `<a class="btn btn-secondary" href="${pageHref('staff')}">${icon('shield')} Staff oversight</a>` : ''}
       </div>
     </div>
 
@@ -378,4 +379,3 @@ function describeProposal(request) {
   return entries.map(([key, value]) => `${key}: ${typeof value === 'object' ? JSON.stringify(value) : value}`).join(' · ');
 }
 
-void isAdministrator;
