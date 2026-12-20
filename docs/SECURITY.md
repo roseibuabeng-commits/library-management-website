@@ -3,7 +3,7 @@
 This is a single-computer, offline system. Its security model is:
 **local accounts + hashed passwords + role checks + explicit approval for administrator rights + audit trail + physical control of the computer**.
 
-No data is sent over a network by the application. No cloud account, API key or external authentication service is used.
+No book records or account data are sent over a network by the application. No cloud account, API key or external authentication service is used. The service worker requests only static same-origin files; the optional Google Fonts request is the only third-party request and can be removed if the school wants a strictly same-origin deployment.
 
 ---
 
@@ -91,15 +91,25 @@ The backup JSON contains **all library records and the sign-in account hashes**.
 * Restoring replaces the entire local database, including accounts. Sign in again afterwards.
 * Keep at least two generations of backup (for example, this week and last week).
 
-## 7. Deployment hygiene
+## 7. Service worker and installed app
+
+* `sw.js` caches the **static application shell** only: HTML documents, CSS, JavaScript modules, icons and the manifest. It never caches IndexedDB records, account rows, password hashes or backup files.
+* Pages are still protected by the client-side route guard and the permission checks in `assets/js/portal/page.js` and the service layer. Caching a page does not grant access: an unauthenticated browser is redirected to the appropriate sign-in page, and a wrong role gets the permission message.
+* Service workers require a secure context. Use HTTPS in production or `localhost` for development; do not use `file://`.
+* After changing application files, bump `VERSION` in `sw.js` and test the update path. The status panel shows **Reload to update** instead of silently serving mixed old and new files.
+* Clearing site data can remove both the offline cache and the records. The JSON backup remains the recovery path.
+* There is no cloud sync, so there are no pending uploads and no server to verify privileged actions. Administrator approvals and permission changes are local operations protected by the existing role and four-eyes checks. Do **not** add an online approval endpoint without server-side authentication and authorisation; the local code cannot provide that guarantee.
+* Installation on a shared computer does not separate users. Use separate operating-system accounts where records must be isolated.
+
+## 8. Deployment hygiene
 
 * Do not add analytics, tracking scripts, CDN libraries or online fonts if the library must work without internet. The UI font is requested from Google Fonts with the system's sans-serif fallback; the app works if that request fails.
-* Do not add a service worker that caches stale account pages after a restore.
-* Keep the repository free of `.env` files, credentials and personal data.
-* Serve over HTTP(S) from a local server; do not use `file://`.
+* Keep the repository free of `.env` files, credentials, Firebase service-account keys and personal data.
+* Serve over HTTPS, or HTTP on `localhost`; do not use `file://`.
+* If deploying to a static host, set `sw.js` and `manifest.webmanifest` to the correct content types and keep the site at the origin root so the service-worker scope covers every page.
 * Restrict Windows login access to library staff; use a screen lock.
 
-## 8. Security checklist before going live
+## 9. Security checklist before going live
 
 - [ ] The first administrator was created by the school, not from sample credentials.
 - [ ] The administrator password is at least 8 characters with letters and numbers and is stored in the school safe.
@@ -109,3 +119,5 @@ The backup JSON contains **all library records and the sign-in account hashes**.
 - [ ] The first backup was exported and restored once as a test.
 - [ ] The backup location is controlled and not public.
 - [ ] Windows account and screen lock are enabled on the library computer.
+- [ ] The installed app was tested offline on a real phone/tablet, and the status panel showed **Offline / Cached for offline use**.
+- [ ] A new backup was exported from the installed app and restored successfully.

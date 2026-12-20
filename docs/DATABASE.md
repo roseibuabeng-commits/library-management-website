@@ -115,3 +115,18 @@ Approval is the only operation that changes `staff.role` to `super_admin`.
 ```
 
 Restore validates `application` and `collections`, clears the current records and accounts, then writes the backup. Importing a file from another application is refused.
+
+---
+
+## Offline application cache
+
+The service worker uses two browser caches:
+
+| Cache | Contents |
+| --- | --- |
+| `tss-library-shell-v1` | Static HTML pages, CSS, JavaScript modules, icons, the manifest and the offline fallback |
+| `tss-library-runtime-v1` | Optional Google Fonts responses; no application data |
+
+The Cache Storage API never contains IndexedDB rows, backups, password hashes or rendered pages. Book records and accounts continue to live only in the `tss-library-offline` IndexedDB database described above. Clearing the browser's cached files does not delete book records, but **clearing all site data does**. Export a JSON backup before clearing site data or changing devices.
+
+There is no cloud collection, outbox or pending-upload store. Book changes are committed to IndexedDB immediately, and the status panel reports cloud sync as not configured.

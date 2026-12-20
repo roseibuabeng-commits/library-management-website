@@ -1,7 +1,7 @@
 {
   "name": "tss-library",
-  "version": "3.0.0",
-  "description": "TSS Library \u2014 offline library book-record system for Tema Secondary School, Ghana",
+  "version": "3.1.0",
+  "description": "Installable offline library book-record PWA for Tema Secondary School, Ghana",
   "private": true,
   "type": "module",
   "scripts": {
@@ -14,6 +14,8 @@
   "keywords": [
     "library",
     "offline",
+    "pwa",
+    "service-worker",
     "indexeddb",
     "school",
     "ghana",

@@ -8,7 +8,7 @@ Test command:
 npm test
 ```
 
-Current result: **64 passing, 0 failing**.
+Current result: **71 passing, 0 failing**.
 
 ---
 
@@ -83,10 +83,37 @@ Current result: **64 passing, 0 failing**.
 | Barcode/QR label printing | Manual | Print dialog required |
 | Sign-in show/hide and remember-me behaviour | Manual | DOM handlers present; no browser interaction test |
 
+## Progressive Web App
+
+| Requirement | Status | How verified |
+| --- | --- | --- |
+| Valid installable web app manifest | Pass (automated) | `tests/pwa.test.mjs` parses the manifest and checks name, start URL, scope, display mode, colours and shortcuts |
+| PNG app icons at 192 and 512, including maskable and Apple touch | Pass (automated) | PNG signature and width/height assertions |
+| Service worker caches every HTML page, CSS, JS, icon and the manifest | Pass (automated) | Every precache URL is checked against disk; every asset is required to appear in `PRECACHE_URLS` |
+| Service worker is served from the site root with a root scope | Pass (automated) | Live-server test checks `200`, JavaScript MIME and `Service-Worker-Allowed: /` |
+| Every page declares the manifest, Apple icon and PWA script | Pass (automated) | All 26 HTML documents scanned |
+| Offline navigation returns a cached page | Pass (automated simulation) | Service-worker VM with a failing network returns the cached dashboard |
+| Query-string and directory navigations reuse cached shells | Pass (automated simulation) | Sign-in redirect URL and `/staff/` fallback tests |
+| Unknown uncached page shows the offline fallback | Pass (automated simulation) | `offline.html` returned without network |
+| Online/Offline indicator and status panel | Pass (automated) | jsdom boots the widget, opens the panel, dispatches `offline`, checks labels |
+| No false synchronisation claim | Pass (automated) | Panel states local-only, zero pending cloud changes and no cloud sync; source rejects "synced" claims |
+| Installation prompt / iOS Add to Home Screen instructions | Pass (code review) | `beforeinstallprompt`, install button and iOS guidance inspected; no real device available |
+| Actual installation on phone/tablet/computer | Manual | Must be run on a real HTTPS deployment; not performed in this workspace |
+| Actual offline relaunch after closing the browser | Manual | Service-worker simulation passed; no real browser was available |
+| Update available / reload flow | Pass (code review) | Waiting-worker detection, `SKIP_WAITING` and controller-change reload inspected; manual browser test still required |
+| Responsive layout on phone, tablet and desktop | Manual | Existing CSS breakpoints retained; visual device inspection still required |
+| Public HTTPS link | Not delivered | No hosting account, project ID or deployment credentials exist in this workspace. See README's hosting note. |
+| Cloud sync / Firestore offline cache | Not implemented by design | The selected local-PWA option preserves the fully-offline architecture. No cloud queue or remote copy exists. |
+| Pending changes and duplicate prevention during sync | Not applicable | There is no sync queue. Local book, copy and shelf uniqueness checks still run before every write. |
+| Privileged administrator actions while offline | Not applicable (local-only) | There is no server-backed approval endpoint to verify against. Existing local role and four-eyes checks remain in force, and must not be treated as server security. |
+| Separate administrator/staff authentication | Pass (automated) | Existing role guards and separate sign-in pages unchanged; PWA caches no account rows |
+
 ## Known limitations
 
-1. **Single browser, single computer.** Data is not shared between computers. A shared record set requires one library computer.
-2. **No email.** Password reset is done by an administrator in person; there is no reset email.
-3. **No automated browser tests.** Backup download/upload, printing and remember-me were not exercised in a real browser.
-4. **Local administrator risk.** A Windows administrator can inspect or alter local browser data. Physical/Windows security is part of the system's security.
-5. **The Google Fonts request is optional.** Without internet the browser falls back to the system sans-serif font; no functionality is affected.
+1. **Single browser, single device.** Data is not shared between computers or phones. Each browser/device keeps its own IndexedDB record set. Installation does not create a shared database.
+2. **No cloud sync or Firestore.** This build is deliberately local-only, so there are no pending uploads, no multi-device conflict handling and no server verification for administrator approvals.
+3. **No email.** Password reset is done by an administrator in person; there is no reset email.
+4. **No automated browser tests.** Installation, offline relaunch, backup download/upload, printing and remember-me were not exercised in a real browser. The service-worker tests use a VM simulation, not Chromium.
+5. **Local administrator risk.** A Windows administrator can inspect or alter local browser data. Physical/Windows security is part of the system's security.
+6. **The Google Fonts request is optional.** Without internet the browser falls back to the system sans-serif font; no functionality is affected.
+7. **Secure context required.** Service-worker caching and installation need HTTPS or `localhost`. Plain HTTP LAN access runs the pages but does not install or cache them.

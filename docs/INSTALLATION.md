@@ -3,7 +3,7 @@
 **System:** TSS Library — offline library book-record system
 **School:** Tema Secondary School, Community 11, Tema, Greater Accra Region, Ghana
 **Official library email:** tsslibrarymanagement@gmail.com
-**Platform:** any modern browser (Chrome, Edge or Firefox). No server, database service, online account or subscription is required.
+**Platform:** any modern browser (Chrome, Edge, Firefox or Safari). No server-side code, database service, online account or subscription is required. For installation and offline caching, use HTTPS or `localhost`.
 
 ---
 
@@ -48,11 +48,23 @@ Open <http://localhost:4173>.
 
 ### Option C — any static host
 
-Copy the folder to IIS, Apache, nginx or a shared school drive served over HTTP. **No server-side code is needed.** Do not open the files with `file://` — modules and IndexedDB behave inconsistently there.
+Copy the folder to IIS, Apache, nginx or a shared school drive served over HTTPS (or HTTP on `localhost`). **No server-side code is needed.** Do not open the files with `file://` — modules and IndexedDB behave inconsistently there, and the service worker cannot run.
+
+### Install as an app (optional but recommended)
+
+Installation is a browser feature and needs a **secure context** (HTTPS or `localhost`).
+
+* **Chrome / Edge (Windows, macOS, Linux, Android):** click the install icon in the address bar, choose **Install app** from the browser menu, or use the app's status panel.
+* **Safari on iPhone/iPad:** open the site, tap **Share**, then **Add to Home Screen**.
+* The installed app starts at `/` and opens in its own window. It uses the same IndexedDB records as the browser tab on that device.
+* The bottom-right status control shows **Online** or **Offline**, the offline cache state, installation state and a plain notice that cloud sync is not configured.
+* When a new service-worker version is ready, open the status panel and choose **Reload to update**.
+
+A plain LAN address such as `http://192.168.1.20:4173` is useful for reading pages on a phone, but browsers will not allow installation or service-worker caching on that insecure origin.
 
 ## 4. First-administrator setup (required once)
 
-1. Open `/admin/setup.html` (or the "Create the first administrator" link on the landing page).
+1. Open `/admin/setup.html` directly, or use the "Create the first administrator" link on the administrator sign-in page.
 2. Enter:
    * the administrator's full name,
    * the email address used to sign in,
@@ -142,8 +154,9 @@ If the library computer can run a static server, other computers on the same net
 
 1. Copy the folder to `C:\inetpub\wwwroot\tss-library`.
 2. Add a site or application pointing at that folder.
-3. Ensure `.js` is served as `text/javascript` (default in IIS 10).
-4. Open `http://localhost/tss-library/`.
+3. Ensure `.js` is served as `text/javascript`, `.webmanifest` as `application/manifest+json`, and `sw.js` is reachable from the site root.
+4. Use HTTPS (or `http://localhost`) so the service worker can run.
+5. Open the site root. If the app is deployed in a subfolder, keep all absolute `/assets/...` paths aligned with that deployment or deploy at the domain root.
 
 ## 11. Running the tests (optional)
 
@@ -152,7 +165,7 @@ npm install
 npm test
 ```
 
-You should see **64 passing checks**. See [CHECKLIST.md](CHECKLIST.md) for what is and is not covered.
+You should see **71 passing checks**. See [CHECKLIST.md](CHECKLIST.md) for what is and is not covered.
 
 ## 12. Troubleshooting
 
@@ -164,4 +177,7 @@ You should see **64 passing checks**. See [CHECKLIST.md](CHECKLIST.md) for what 
 | Records disappeared | Browser data was cleared or another browser/profile is being used. Restore the latest backup. |
 | Backup will not restore | The file must be a JSON backup exported by this app (`"application": "TSS Library Inventory"`). |
 | "The local database is not ready yet" | The page was opened before IndexedDB finished opening; reload. |
+| No install button / "Open through HTTPS or localhost to install" | The page is on plain HTTP or opened with `file://`. Serve over HTTPS or use `localhost`. |
+| App does not open after going offline | The first visit did not finish caching. Reconnect, open a few pages, wait for "Cached for offline use" in the status panel, then test again. |
+| An old page remains after a release | Open the status panel and choose **Reload to update**; or close all app windows and reopen. If needed, unregister the old service worker in browser developer tools and reload. |
 | Labels do not print | Use the print dialog's "background graphics" option and A4/label paper. |

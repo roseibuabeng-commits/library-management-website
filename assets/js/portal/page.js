@@ -79,7 +79,7 @@ function shellHtml(user, entry) {
   const offlineBanner = `
     <div class="mode-banner no-print">
       ${icon('lock')}
-      <span><strong>Offline system.</strong> All records are saved in this browser on this computer. Back up regularly from Library Settings.</span>
+      <span><strong>Offline system.</strong> Records are saved in this browser on this computer. There is no cloud copy or automatic transfer between devices. Back up regularly from Library Settings.</span>
     </div>`;
   const settingsLink = can(user, 'settings.view')
     ? `<a href="${pageHref('settings')}">${icon('settings')} Library settings</a>` : '';
@@ -99,9 +99,11 @@ function shellHtml(user, entry) {
       </div>
       <nav class="sidebar-nav" id="sidebar-nav">${buildNav(user)}</nav>
       <div class="sidebar-footer">
-        <div class="mode-pill"><span class="dot"></span>Offline · local data</div>
+        <button type="button" class="mode-pill" data-pwa-slot aria-haspopup="dialog" aria-controls="tss-pwa-panel" aria-expanded="false">
+          <span class="pwa-dot" aria-hidden="true"></span><span data-pwa-label>Checking connection…</span>
+        </button>
         <div>Tema Secondary School</div>
-        <div style="opacity:.75">Inventory v3.0 · ${new Date().getFullYear()}</div>
+        <div style="opacity:.75">Inventory v3.1 · ${new Date().getFullYear()}</div>
       </div>
     </aside>
     <div class="sidebar-scrim" id="sidebar-scrim" aria-hidden="true"></div>
@@ -123,6 +125,7 @@ function shellHtml(user, entry) {
               <div class="menu-head">${esc(user.email || '')}</div>
               <a href="${pageHref('profile')}">${icon('user')} My profile</a>
               ${settingsLink}
+              <button type="button" data-pwa-install hidden>${icon('download')}<span data-pwa-install-label>Install app</span></button>
               ${otherPortal}
               <div class="sep"></div>
               <button type="button" id="logout-btn">${icon('logout')} Sign out</button>
@@ -267,6 +270,7 @@ async function boot() {
 
   root.innerHTML = shellHtml(user, entry);
   wireShell();
+  document.dispatchEvent(new CustomEvent('tss:shell-ready'));
 
   const ctx = makeContext(user, entry);
   await mount(ctx, entry);

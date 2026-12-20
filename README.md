@@ -1,10 +1,12 @@
 # TSS Library
 
-A **fully offline** library book-record system for **Tema Secondary School**, Community 11, Tema, Greater Accra Region, Ghana.
+A **fully offline, installable** library book-record system for **Tema Secondary School**, Community 11, Tema, Greater Accra Region, Ghana.
 
 The system records and monitors the physical library inventory: book titles, physical copies, quantities, shelf numbers and exact shelf locations, categories and subjects. It has exactly **two account types — Administrator and Library Staff** — and no student portal, borrowing workflow, reservations, digital library or online service of any kind.
 
-Everything is stored in the browser's **IndexedDB** on the computer running the app. There is no Firebase, no Firestore, no cloud database, no external API and no internet authentication. Records persist when the browser is closed and reopened. A manual JSON backup exports every record and sign-in account; restoring a backup replaces the local database.
+Everything is stored in the browser's **IndexedDB** on the device running the app. There is no Firebase, no Firestore, no cloud database, no external API and no internet authentication. Records persist when the browser is closed and reopened. A manual JSON backup exports every record and sign-in account; restoring a backup replaces the local database.
+
+The site is also a **Progressive Web App**. A service worker caches every HTML page, stylesheet, module and icon, so the app can be installed and reopened with no internet connection. The status control shows **Online** or **Offline**, the state of the offline cache, and an explicit statement that cloud sync is not configured. It never claims that a record was uploaded.
 
 Built with plain HTML5, CSS3 and ES modules. No build step, framework or bundler is required to run it.
 
@@ -17,12 +19,24 @@ npm install          # dev server + test dependencies only
 npm start            # http://localhost:4173
 ```
 
-1. Open <http://localhost:4173>.
-2. If the database is empty, open the **Create the first administrator** link (`/admin/setup.html`).
+1. Open <http://localhost:4173>. On that `localhost` address (or any HTTPS address) the browser can install the app. After opening a sign-in page, the status control at the bottom-right explains installation and offline caching.
+2. If the database is empty, open `/admin/setup.html` directly, or use the **Create the first administrator** link on the administrator sign-in page.
 3. Enter the administrator's own full name, email, optional phone and a password. No credentials are built into the code or shipped with the repository.
 4. Sign in at `/admin/login.html` (administrator) or `/staff/login.html` (library staff).
 5. As administrator, open **Library Settings** and type the school and library details manually: school name, library name, librarian, contact email, location, telephone, number of shelves, opening hours and any other information.
 6. Create shelves (**Shelf Management**) and record books (**Book Management → Add New Book**).
+
+### Install as an app
+
+The app can be installed on Windows, macOS, Linux, Android, iPadOS and iOS from a supported browser. Installation requires a **secure context** — HTTPS or `localhost`. A plain `http://192.168.x.x` network address will run the site but browsers will not enable the service worker or install prompt.
+
+* **Chrome / Edge (computer or Android):** use the install icon in the address bar, the browser menu → **Install app**, or the **Install app** action in the app's status panel.
+* **iPhone / iPad (Safari):** open the site, tap **Share** → **Add to Home Screen**.
+* Once installed, the app opens in its own window and uses the same local IndexedDB records.
+* When an update is ready, the status panel offers **Reload to update**.
+* No record is cached as HTML. The service worker stores only the static application shell; book records and accounts stay in IndexedDB and are read after the page loads.
+
+If the status panel says **Open through HTTPS or localhost to install**, the page is being served over plain HTTP or opened as a file. It will still work locally, but installation and offline page caching are unavailable.
 
 ### Accounts on a fresh install
 
@@ -115,14 +129,19 @@ Every page is a separate HTML document with its own address; navigation uses ord
 | Library Settings | `settings.html` | Library information, backup/restore, record summary, reset |
 | My Profile | `profile.html` | Own details and password |
 
-`/index.html` is a plain landing page with links to the two sign-in pages and the setup page.
+`/index.html` is a plain landing page with links to the two sign-in pages. First-time administrator setup is linked from `/admin/login.html` and available directly at `/admin/setup.html`.
 
 ---
 
-## Offline storage and backup
+## Offline storage, PWA and backup
 
 * Database: IndexedDB database `tss-library-offline`, stores `docs`, `files`, `accounts` and `meta`.
+* Offline shell: `sw.js` precaches every page, stylesheet, script, icon and the manifest. Navigation is network-first with an offline fallback; static assets are cache-first with a background refresh.
+* Connection status: a status control is present on every sign-in and portal page and opens the **Connection and storage** panel. (The landing page deliberately keeps only the title, welcome line and two sign-in options.) It reports the real browser connection state, whether the app shell is cached, and that there is no cloud queue.
+* There is **no cloud synchronisation** in this build. Book changes are written straight to IndexedDB on this device. The panel therefore reports **Pending cloud changes: 0 — cloud sync is not configured** and **Local-only**, rather than pretending a remote copy exists.
+* Multiple devices do not share records. To move records, export a backup on one device and restore it on another. Do not restore that backup while the original is still being edited, because the two copies will diverge.
 * Passwords: WebCrypto PBKDF2-SHA-256 with a random salt per account.
+* Installability and installation are only available over HTTPS or `localhost`. The app remains usable over plain HTTP, but without service-worker caching.
 * Backup shape:
 
 ```json
@@ -148,26 +167,32 @@ Store backups on a USB drive or in a school folder. Clearing browser data, chang
 
 ```bash
 npm start            # static dev server on port 4173
-npm test             # 64 automated checks (Node + fake IndexedDB + jsdom)
+npm test             # 71 automated checks (Node + fake IndexedDB + jsdom + service-worker simulation)
 npm run test:views   # view smoke tests only
 ```
 
 The test suite covers first-administrator setup, local sign-in and password hashing, shelves, books and copies, cached counters, categories, manual library information, staff accounts, suspension, governance rules (including the four-eyes administrator approval), activity logging, backup/restore and every surviving view rendered in jsdom.
 
-**Verified:** all 64 automated checks pass; every JavaScript file passes `node --check`; every internal link and asset reference in every HTML page resolves on disk.
+**Verified:** all 71 automated checks pass; every JavaScript file passes `node --check`; every internal link and asset reference in every HTML page resolves on disk. The PWA suite checks the manifest, PNG icon sizes, the complete precache list, live-server MIME types, registration on every page, a jsdom boot of the status panel, and offline navigation/fallback in a simulated service-worker cache.
 
-**Not verified here:** no headless browser was available, so downloading a backup file, uploading a backup file, printing labels and browser-only password generation were exercised by code review and unit-level service tests rather than a real browser download/print dialog. See [docs/CHECKLIST.md](docs/CHECKLIST.md).
+
+**Not verified here:** no headless or physical browser was available in this workspace, so installation on a real phone/tablet, an actual offline relaunch, downloading a backup file, printing labels and browser-only password generation were exercised by code review, jsdom and service-worker simulation rather than a real device. Run the manual checks in [docs/CHECKLIST.md](docs/CHECKLIST.md) before declaring a deployment complete.
 
 ---
 
 ## Project structure
 
 ```
-index.html                 Landing page (two sign-in links + setup)
+index.html                 Landing page (two sign-in links)
+offline.html               Offline navigation fallback
+manifest.webmanifest       Installable app manifest
+sw.js                      Service worker and precache list
 staff/                     Library staff documents
 admin/                     Administrator documents
 assets/css/                main.css, auth.css, staff.css, admin.css
 assets/img/logo.svg        Logo mark
+assets/img/icons/          Installable PNG and Apple touch icons
+assets/js/pwa.js           Service-worker registration, status and install UI
 assets/js/core/            auth, db, IndexedDB backend, password hashing, permissions,
                            seed, UI helpers, icons, charts, barcode/QR
 assets/js/portal/          page bootstrap/guard, page registry, links, sign-in screens
@@ -182,6 +207,12 @@ docs/                      INSTALLATION, DATABASE, SECURITY, CHECKLIST
 ## Design
 
 Navy blue `#102f46`, teal `#16a085`, white and light grey, DM Sans. No photographs, book-cover images, decorative banners or unnecessary graphics — only the logo mark and small functional icons. Simple cards, tables and forms; responsive sidebar and top bar.
+
+## Hosting and the public link
+
+The application is static: every HTML file can be served by any HTTPS static host (including a Firebase Hosting project, IIS, nginx or Apache). Service-worker scope and installation require HTTPS at the site root, or `localhost` for development.
+
+This repository does **not** contain Firebase project configuration, a project ID or deployment credentials, and no public URL is created by the code. The school can deploy these static files with its own hosting account. Doing so does not add cloud accounts or data sync: records remain local to each browser unless a separate authenticated backend is added. That backend is intentionally outside this fully-offline build.
 
 ## Further documentation
 

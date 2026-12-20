@@ -18,6 +18,7 @@ const MIME = {
   '.mjs': 'text/javascript; charset=utf-8',
   '.css': 'text/css; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
+  '.webmanifest': 'application/manifest+json; charset=utf-8',
   '.svg': 'image/svg+xml',
   '.png': 'image/png',
   '.jpg': 'image/jpeg',
@@ -50,6 +51,8 @@ const server = http.createServer((req, res) => {
     res.writeHead(200, {
       'content-type': MIME[ext] || 'application/octet-stream',
       'cache-control': 'no-cache',
+      // The service worker at /sw.js controls the whole site.
+      'service-worker-allowed': '/',
       // Allow the preview iframe to embed the app.
       'x-content-type-options': 'nosniff'
     });

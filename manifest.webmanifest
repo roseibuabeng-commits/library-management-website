@@ -1,0 +1,70 @@
+{
+  "id": "/",
+  "name": "TSS Library Management System",
+  "short_name": "TSS Library",
+  "description": "Offline-first library book inventory for Tema Secondary School.",
+  "lang": "en-GB",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "display_override": ["standalone", "minimal-ui"],
+  "orientation": "any",
+  "background_color": "#f4f7fb",
+  "theme_color": "#0b2545",
+  "categories": ["education", "productivity"],
+  "icons": [
+    {
+      "src": "/assets/img/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/img/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/assets/img/icons/icon-192-maskable.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "/assets/img/icons/icon-512-maskable.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Administrator sign in",
+      "short_name": "Administrator",
+      "description": "Open the administrator sign-in page.",
+      "url": "/admin/login.html",
+      "icons": [
+        {
+          "src": "/assets/img/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Staff sign in",
+      "short_name": "Staff",
+      "description": "Open the library staff sign-in page.",
+      "url": "/staff/login.html",
+      "icons": [
+        {
+          "src": "/assets/img/icons/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    }
+  ]
+}
