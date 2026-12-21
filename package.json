@@ -1,0 +1,35 @@
+{
+  "name": "tss-library",
+  "version": "3.1.0",
+  "description": "Installable offline library book-record PWA for Tema Secondary School, Ghana",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node tools/serve.mjs",
+    "dev": "node tools/serve.mjs",
+    "test": "node --test \"tests/*.test.mjs\"",
+    "vendor": "esbuild node_modules/qrcode/lib/browser.js --bundle --minify --format=iife --global-name=QRCode --outfile=assets/vendor/qrcode.min.js",
+    "test:views": "node --test \"tests/views.test.mjs\""
+  },
+  "keywords": [
+    "library",
+    "offline",
+    "pwa",
+    "service-worker",
+    "indexeddb",
+    "school",
+    "ghana",
+    "inventory"
+  ],
+  "author": "Tema Secondary School",
+  "license": "MIT",
+  "dependencies": {
+    "jsbarcode": "^3.12.3",
+    "qrcode": "^1.5.4"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0",
+    "fake-indexeddb": "^6.2.9",
+    "jsdom": "^26.0.0"
+  }
+}

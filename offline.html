@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Offline - TSS Library</title>
+  <meta name="description" content="The requested TSS Library page is not available in the offline cache.">
+  <meta name="theme-color" content="#0b2545">
+  <link rel="icon" href="/assets/img/logo.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/assets/img/icons/apple-touch-icon.png">
+  <link rel="stylesheet" href="/assets/css/main.css">
+  <style>
+    .offline-shell {
+      min-height: 100vh;
+      display: grid;
+      place-items: center;
+      padding: 1.5rem;
+      background: var(--gray-50, #f4f7fb);
+    }
+    .offline-card {
+      width: 100%;
+      max-width: 520px;
+      padding: clamp(1.5rem, 5vw, 2.5rem);
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      text-align: center;
+    }
+    .offline-mark {
+      width: 56px;
+      height: 56px;
+      margin: 0 auto 1rem;
+    }
+    .offline-kicker {
+      margin: 0 0 .55rem;
+      color: var(--teal-600);
+      font-size: .68rem;
+      font-weight: 700;
+      letter-spacing: .13em;
+      text-transform: uppercase;
+    }
+    .offline-card h1 { margin-bottom: .65rem; font-size: clamp(1.35rem, 5vw, 1.8rem); color: var(--navy); }
+    .offline-card p { color: var(--ink-500); font-size: .92rem; }
+    .offline-actions {
+      display: flex;
+      justify-content: center;
+      gap: .6rem;
+      flex-wrap: wrap;
+      margin-top: 1.4rem;
+    }
+    .offline-note {
+      margin: 1.25rem 0 0;
+      padding-top: 1rem;
+      border-top: 1px solid var(--border);
+      font-size: .76rem;
+      color: var(--ink-500);
+    }
+  </style>
+</head>
+<body>
+  <main class="offline-shell">
+    <div class="offline-card">
+      <img class="offline-mark" src="/assets/img/logo.svg" alt="" width="56" height="56">
+      <p class="offline-kicker">Tema Secondary School</p>
+      <h1>This page is not in the offline cache</h1>
+      <p>The library app is still available. Open the home screen and choose a sign-in option, or return to a page you have already visited.</p>
+      <div class="offline-actions">
+        <a class="btn btn-primary" href="/">Library home</a>
+        <button class="btn btn-secondary" type="button" onclick="location.reload()">Try again</button>
+      </div>
+      <p class="offline-note">Book records are stored in this browser on this device. No cloud copy is created or synchronised.</p>
+    </div>
+  </main>
+  <script src="/assets/js/pwa.js" defer></script>
+</body>
+</html>

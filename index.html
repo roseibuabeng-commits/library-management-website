@@ -1,0 +1,138 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TSS Library Management System · Tema Secondary School</title>
+  <meta name="description" content="TSS Library Management System for Tema Secondary School. Choose Administrator or Staff sign in.">
+  <meta name="theme-color" content="#0b2545">
+  <link rel="icon" href="/assets/img/logo.svg" type="image/svg+xml">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="apple-touch-icon" href="/assets/img/icons/apple-touch-icon.png">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="TSS Library">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap">
+  <link rel="stylesheet" href="/assets/css/main.css">
+  <style>
+    /* Landing page only — deliberately limited to the first interface. */
+    .landing-shell {
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 2rem 1rem;
+      background: var(--gray-50, #f4f7fb);
+    }
+
+    .landing-card {
+      width: 100%;
+      max-width: 720px;
+      padding: clamp(2rem, 5vw, 3.25rem);
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+    }
+
+    .landing-kicker {
+      margin: 0 0 .7rem;
+      text-align: center;
+      color: var(--teal-600);
+      font-size: .7rem;
+      font-weight: 600;
+      letter-spacing: .14em;
+      text-transform: uppercase;
+    }
+
+    .landing-title {
+      max-width: 22ch;
+      margin: 0 auto;
+      text-align: center;
+      color: var(--navy);
+      font-size: clamp(1.4rem, 3.2vw, 2rem);
+      font-weight: 700;
+      line-height: 1.22;
+      letter-spacing: -.015em;
+      text-transform: uppercase;
+    }
+
+    .landing-welcome {
+      margin: .9rem 0 0;
+      text-align: center;
+      color: var(--ink-500);
+      font-size: .92rem;
+    }
+
+    .landing-options {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 1rem;
+      margin-top: 2.25rem;
+    }
+
+    .landing-option {
+      display: flex;
+      flex-direction: column;
+      gap: 1rem;
+      padding: 1.4rem;
+      background: #fff;
+      border: 1px solid var(--border);
+      border-radius: 12px;
+    }
+
+    .landing-option.is-admin {
+      border-top: 3px solid var(--navy);
+    }
+
+    .landing-option.is-staff {
+      border-top: 3px solid var(--teal-600);
+    }
+
+    .landing-option h2 {
+      margin: 0;
+      text-align: center;
+      color: var(--navy);
+      font-size: .82rem;
+      font-weight: 700;
+      letter-spacing: .1em;
+      text-transform: uppercase;
+    }
+
+    .landing-option .btn {
+      width: 100%;
+      margin-top: auto;
+    }
+
+    @media (max-width: 560px) {
+      .landing-shell { padding: 1rem; }
+      .landing-card { padding: 1.6rem 1.15rem; }
+      .landing-options { grid-template-columns: 1fr; }
+    }
+  </style>
+</head>
+<body data-pwa-silent>
+  <div class="landing-shell">
+    <main class="landing-card" aria-labelledby="landing-title">
+      <p class="landing-kicker">Tema Secondary School</p>
+      <h1 class="landing-title" id="landing-title">TSS Library Management System</h1>
+      <p class="landing-welcome">Welcome. Please select your login method.</p>
+
+      <div class="landing-options">
+        <section class="landing-option is-admin" aria-labelledby="option-admin">
+          <h2 id="option-admin">Administrator</h2>
+          <a class="btn btn-primary btn-lg btn-block" href="/admin/login.html">Administrator Sign In</a>
+        </section>
+
+        <section class="landing-option is-staff" aria-labelledby="option-staff">
+          <h2 id="option-staff">Staff</h2>
+          <a class="btn btn-teal btn-lg btn-block" href="/staff/login.html">Staff Sign In</a>
+        </section>
+      </div>
+    </main>
+  </div>
+  <script src="/assets/js/pwa.js" defer></script>
+</body>
+</html>

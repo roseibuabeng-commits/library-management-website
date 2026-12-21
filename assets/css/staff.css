@@ -1,0 +1,9 @@
+/* ------------------------------------------------------------ staff console
+   Adjustments applied on top of main.css for /staff/ pages. */
+.portal-staff .sidebar { background: #102f46; }
+.portal-staff .topbar { border-bottom-color: #e3e8ef; }
+.portal-staff .page-header { margin-bottom: 1.35rem; }
+.portal-staff .quick-actions { gap: .7rem; }
+.portal-staff .table tbody td { vertical-align: middle; }
+
+
